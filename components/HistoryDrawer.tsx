@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useJewelryStore } from '@/stores/jewelryStore'
 import { getAllImages, type ImageEntry } from '@/lib/db'
 import { cn } from '@/lib/utils'
-import { X, MessageSquare, Image as ImageIcon, Trash2, Clock } from 'lucide-react'
+import { X, MessageSquare, Image as ImageIcon, Trash2, Clock, GitBranch, Download } from 'lucide-react'
 
 export default function HistoryDrawer() {
   const {
@@ -16,6 +16,7 @@ export default function HistoryDrawer() {
     loadConversation,
     deleteConversation,
     activeConversationId,
+    openBranchModal,
   } = useJewelryStore()
 
   const [allImages, setAllImages] = useState<ImageEntry[]>([])
@@ -55,9 +56,9 @@ export default function HistoryDrawer() {
       {/* Drawer panel */}
       <div
         className={cn(
-          'fixed top-0 left-0 z-50 h-full w-[340px] max-w-[85vw] bg-background border-r border-border shadow-2xl',
+          'fixed top-0 right-0 z-50 h-full w-[340px] max-w-[85vw] bg-background border-l border-border shadow-2xl',
           'flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]',
-          drawerOpen ? 'translate-x-0' : '-translate-x-full',
+          drawerOpen ? 'translate-x-0' : 'translate-x-full',
         )}
       >
         {/* Header */}
@@ -190,6 +191,25 @@ export default function HistoryDrawer() {
                       alt={img.variantLabel || 'Design'}
                       className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
                     />
+                    {/* Download + Branch buttons */}
+                    <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover/img:opacity-100 transition-opacity">
+                      <a
+                        href={img.url}
+                        download="evol-design.png"
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
+                        title="Download"
+                      >
+                        <Download className="w-3.5 h-3.5 text-foreground" />
+                      </a>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); openBranchModal(img.url, img.variantLabel) }}
+                        className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
+                        title="Branch: edit this design"
+                      >
+                        <GitBranch className="w-3.5 h-3.5 text-foreground" />
+                      </button>
+                    </div>
                     <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover/img:opacity-100 transition-opacity">
                       <p className="text-[10px] text-white/90 line-clamp-1 font-medium">
                         {img.conversationTitle}

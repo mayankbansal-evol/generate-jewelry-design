@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect, KeyboardEvent, useCallback } from 'react'
-import { Mic, MicOff, ArrowRight } from 'lucide-react'
+import { Mic, MicOff, ArrowRight, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { ConversationMode } from '@/types'
 
 const QUICK_PICKS = ['Ring', 'Bracelet', 'Necklace', 'Earrings', 'Anklet', 'Brooch']
 
@@ -36,12 +37,17 @@ declare global {
 }
 
 interface PromptInputProps {
-  onSubmit: (description: string) => void
+  onSubmit: (description: string, mode: ConversationMode) => void
   isLoading?: boolean
+  variant?: 'home' | 'chat'  // chat: hides heading + chips + mode selector
+  placeholder?: string
+  conversationMode?: ConversationMode  // read-only badge shown in chat variant
 }
 
-export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
+export default function PromptInput({ onSubmit, isLoading, variant = 'home', placeholder, conversationMode }: PromptInputProps) {
+  const isChat = variant === 'chat'
   const [value, setValue] = useState('')
+  const [mode, setMode] = useState<ConversationMode>('fast')
   const [isListening, setIsListening] = useState(false)
   const [browserSupportsVoice, setBrowserSupportsVoice] = useState(true)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -49,7 +55,7 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
 
   // Check for Web Speech API support on mount
   useEffect(() => {
-    const hasAPI = !!(typeof window !== 'undefined' && 
+    const hasAPI = !!(typeof window !== 'undefined' &&
       (window.SpeechRecognition || window.webkitSpeechRecognition))
     setBrowserSupportsVoice(hasAPI)
   }, [])
@@ -75,7 +81,8 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
   const handleSubmit = () => {
     const trimmed = value.trim()
     if (!trimmed || isLoading) return
-    onSubmit(trimmed)
+    onSubmit(trimmed, mode)
+    setValue('')
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -118,14 +125,12 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
           interim = transcript
         }
       }
-      // Show interim results in textarea while speaking
       setValue(finalTranscript + interim)
     }
 
     recognition.onend = () => {
       setIsListening(false)
       recognitionRef.current = null
-      // Ensure final value is set and textarea is focused
       if (finalTranscript) {
         setValue(finalTranscript)
       }
@@ -163,14 +168,14 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
   const canSubmit = value.trim().length > 0 && !isLoading
 
   return (
-    <div className="animate-fade-up w-full max-w-2xl flex flex-col gap-5">
+    <div className={cn('w-full flex flex-col', isChat ? 'gap-0' : 'animate-fade-up max-w-2xl gap-5')}>
 
-      {/* Heading above card */}
-      <div className="text-center">
-        <p className="text-foreground text-2xl font-bold tracking-wide">
+      {/* Heading — home only */}
+      {!isChat && (
+        <p className="text-center text-foreground text-2xl font-bold tracking-wide">
           What kind of jewelry do you want?
         </p>
-      </div>
+      )}
 
       {/* Input card */}
       <div
@@ -190,15 +195,15 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Describe your jewelry design..."
-            rows={2}
-            className="flex-1 resize-none bg-transparent outline-none text-foreground text-base placeholder:text-muted-foreground/50 leading-relaxed min-h-[56px] max-h-48 overflow-y-auto"
+            placeholder={placeholder ?? (isChat ? 'What more changes do you want...' : 'Describe your jewelry design...')}
+            rows={isChat ? 1 : 2}
+            className="flex-1 resize-none bg-transparent outline-none text-foreground text-base placeholder:text-muted-foreground/50 leading-relaxed min-h-[28px] max-h-48 overflow-y-auto"
           />
 
           {/* Voice + Submit buttons */}
           <div className="flex items-center gap-2 shrink-0 pb-0.5">
 
-            {/* Mic button - always visible, shows alert if browser doesn't support */}
+            {/* Mic button */}
             <button
               type="button"
               onClick={toggleVoice}
@@ -238,27 +243,67 @@ export default function PromptInput({ onSubmit, isLoading }: PromptInputProps) {
           </div>
         </div>
 
-        {/* Divider + chips row */}
-        <div className="border-t border-border px-4 py-3 flex items-center gap-2 flex-wrap">
-          {QUICK_PICKS.map((label) => {
-            const active = value.toLowerCase().includes(label.toLowerCase())
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => handleChipClick(label)}
+        {/* Mode badge — chat only, read-only */}
+        {isChat && conversationMode && (
+          <div className="border-t border-border px-4 py-2 flex items-center justify-end">
+            <span className={cn(
+              'text-[11px] font-medium px-2 py-0.5 rounded-md',
+              conversationMode === 'design'
+                ? 'bg-foreground/10 text-foreground/70'
+                : 'text-muted-foreground/50',
+            )}>
+              {conversationMode === 'design' ? 'Design Mode' : 'Fast Mode'}
+            </span>
+          </div>
+        )}
+
+        {/* Divider + mode selector + chips row — home only */}
+        {!isChat && (
+          <div className="border-t border-border px-4 py-3 flex items-center gap-2 flex-wrap">
+            {/* Mode selector — first in row */}
+            <div className="relative shrink-0">
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as ConversationMode)}
                 className={cn(
-                  'h-7 px-3 rounded-full text-xs font-medium border transition-all duration-150 cursor-pointer',
-                  active
-                    ? 'bg-foreground/10 border-foreground/40 text-foreground'
-                    : 'bg-transparent border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                  'appearance-none h-7 pl-2.5 pr-6 rounded-lg text-[11px] font-medium border cursor-pointer outline-none transition-all duration-150',
+                  mode === 'design'
+                    ? 'bg-foreground text-background border-foreground'
+                    : 'bg-transparent text-foreground/60 border-border hover:border-foreground/30 hover:text-foreground',
                 )}
               >
-                {label}
-              </button>
-            )
-          })}
-        </div>
+                <option value="fast">Fast Mode</option>
+                <option value="design">Design Mode</option>
+              </select>
+              <ChevronDown
+                className={cn(
+                  'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3',
+                  mode === 'design' ? 'text-background' : 'text-foreground/40',
+                )}
+              />
+            </div>
+            {/* Divider */}
+            <span className="w-px h-4 bg-border shrink-0" />
+            {QUICK_PICKS.map((label) => {
+              const active = value.toLowerCase().includes(label.toLowerCase())
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => handleChipClick(label)}
+                  className={cn(
+                    'h-7 px-3 rounded-full text-xs font-medium border transition-all duration-150 cursor-pointer',
+                    active
+                      ? 'bg-foreground/10 border-foreground/40 text-foreground'
+                      : 'bg-transparent border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Voice status hint */}

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppView, Conversation, ChatMessage, JewelryParams } from '@/types'
+import type { AppView, Conversation, ChatMessage, JewelryParams, ConversationMode } from '@/types'
 import {
   getAllConversations,
   saveConversation,
@@ -22,6 +22,7 @@ interface JewelryStore {
   error: string | null
   drawerOpen: boolean
   drawerTab: 'chats' | 'images'
+  pendingBranchImage: { url: string; variantLabel?: string } | null
 
   // Derived (computed inline via selectors)
   // activeConversation → use getActiveConversation selector
@@ -34,9 +35,14 @@ interface JewelryStore {
 
   // Conversation lifecycle
   hydrate: () => Promise<void>
-  startNewConversation: (firstPrompt: string) => string // returns convo ID
+  startNewConversation: (firstPrompt: string, mode: ConversationMode) => string // returns convo ID
+  startBranchedConversation: (imageUrl: string, variantLabel?: string, mode?: ConversationMode, initialPrompt?: string) => string
   loadConversation: (id: string) => void
   deleteConversation: (id: string) => Promise<void>
+
+  // Branch modal
+  openBranchModal: (url: string, variantLabel?: string) => void
+  closeBranchModal: () => void
 
   // Message management
   addMessage: (message: ChatMessage) => void
@@ -74,6 +80,7 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
   error: null,
   drawerOpen: false,
   drawerTab: 'chats',
+  pendingBranchImage: null,
 
   // ── Simple setters ─────────────────────────────────────────────
   setView: (view) => set({ view }),
@@ -85,7 +92,9 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
   // ── Hydrate from IndexedDB ─────────────────────────────────────
   hydrate: async () => {
     try {
-      const conversations = await getAllConversations()
+      const raw = await getAllConversations()
+      // Back-compat: old conversations pre-dating mode field default to 'fast'
+      const conversations = raw.map((c) => ({ mode: 'fast' as ConversationMode, ...c }))
       set({ conversations, isHydrated: true })
     } catch (err) {
       console.error('Failed to hydrate from IndexedDB:', err)
@@ -94,7 +103,7 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
   },
 
   // ── Start a new conversation ───────────────────────────────────
-  startNewConversation: (firstPrompt: string) => {
+  startNewConversation: (firstPrompt: string, mode: ConversationMode) => {
     const id = generateId()
     const now = Date.now()
 
@@ -108,6 +117,7 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
     const conversation: Conversation = {
       id,
       title: titleFromPrompt(firstPrompt),
+      mode,
       createdAt: now,
       updatedAt: now,
       messages: [userMessage],
@@ -121,6 +131,46 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
     }))
 
     return id
+  },
+
+  // ── Branch from an existing image ─────────────────────────────
+  startBranchedConversation: (imageUrl: string, variantLabel?: string, mode: ConversationMode = 'fast', initialPrompt?: string) => {
+    const id = generateId()
+    const now = Date.now()
+
+    const messages: ChatMessage[] = initialPrompt
+      ? [{ id: generateId(), role: 'user', content: initialPrompt, timestamp: now }]
+      : []
+
+    const conversation: Conversation = {
+      id,
+      title: initialPrompt ? titleFromPrompt(initialPrompt) : (variantLabel ? `Edit: ${variantLabel}` : 'Edit design'),
+      mode,
+      sourceImage: { url: imageUrl, variantLabel },
+      createdAt: now,
+      updatedAt: now,
+      messages,
+    }
+
+    set((state) => ({
+      conversations: [conversation, ...state.conversations],
+      activeConversationId: id,
+      view: 'chat',
+      error: null,
+      drawerOpen: false,
+      pendingBranchImage: null,
+    }))
+
+    return id
+  },
+
+  // ── Branch modal ───────────────────────────────────────────────
+  openBranchModal: (url: string, variantLabel?: string) => {
+    set({ pendingBranchImage: { url, variantLabel } })
+  },
+
+  closeBranchModal: () => {
+    set({ pendingBranchImage: null })
   },
 
   // ── Load existing conversation ─────────────────────────────────

@@ -8,6 +8,8 @@ import HistoryDrawer from "@/components/HistoryDrawer"
 import Image from "next/image"
 import { cn } from "@/lib/utils"
 import { History, Plus } from "lucide-react"
+import type { ConversationMode } from "@/types"
+import BranchModal from "@/components/BranchModal"
 
 export default function JewelryBuilder() {
   const {
@@ -47,51 +49,47 @@ export default function JewelryBuilder() {
   return (
     <main className="h-screen bg-background flex flex-col overflow-hidden">
       <HistoryDrawer />
+      <BranchModal />
 
-      {/* ── Header — borderless, part of the page ───────────────── */}
-      <header className="w-full shrink-0 z-30 px-5 sm:px-8 pt-5 pb-2">
+      {/* ── Header ──────────────────────────────────────────────── */}
+      <header className="w-full shrink-0 z-30 px-5 sm:px-8 pt-6 pb-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
 
-          {/* Left: single menu button */}
-          <button
-            onClick={() => setDrawerOpen(!drawerOpen)}
-            className={cn(
-              "w-9 h-9 rounded-lg flex items-center justify-center transition-all duration-150 cursor-pointer",
-              drawerOpen
-                ? "bg-foreground text-background"
-                : "text-foreground/40 hover:text-foreground hover:bg-foreground/5",
-            )}
-            title="History"
-          >
-            <History className="w-[18px] h-[18px]" />
-          </button>
+          {/* Left: logo */}
+          <Image
+            src="/evol-logo.webp"
+            alt="EVOL Jewels"
+            width={68}
+            height={27}
+            className="object-contain"
+            priority
+          />
 
-          {/* Center: logo */}
-          <div className="absolute left-1/2 -translate-x-1/2">
-            <Image
-              src="/evol-logo.webp"
-              alt="EVOL Jewels"
-              width={76}
-              height={30}
-              className="object-contain"
-              priority
-            />
-          </div>
-
-          {/* Right: New button (chat only) or invisible spacer */}
-          <div className="w-9 flex justify-end">
-            {isChat ? (
+          {/* Right: actions */}
+          <div className="flex items-center gap-1">
+            {isChat && (
               <button
                 onClick={() => reset()}
-                className="h-9 px-3 rounded-lg flex items-center gap-1.5 text-[13px] font-medium text-foreground/50 hover:text-foreground hover:bg-foreground/5 transition-all duration-150 cursor-pointer"
+                className="h-8 px-3 rounded-lg flex items-center gap-1.5 text-[12px] font-medium tracking-wide text-foreground/40 hover:text-foreground hover:bg-foreground/5 transition-all duration-150 cursor-pointer"
                 title="Start new"
               >
-                <Plus className="w-[15px] h-[15px]" />
+                <Plus className="w-[13px] h-[13px]" />
                 New
               </button>
-            ) : (
-              <span className="w-9" />
             )}
+            <button
+              onClick={() => setDrawerOpen(!drawerOpen)}
+              className={cn(
+                "h-8 px-3 rounded-lg flex items-center gap-1.5 text-[12px] font-medium tracking-wide transition-all duration-150 cursor-pointer",
+                drawerOpen
+                  ? "bg-foreground text-background"
+                  : "text-foreground/40 hover:text-foreground hover:bg-foreground/5",
+              )}
+              title="History"
+            >
+              <History className="w-[13px] h-[13px]" />
+              History
+            </button>
           </div>
         </div>
       </header>
@@ -100,7 +98,7 @@ export default function JewelryBuilder() {
       <div className="flex-1 overflow-hidden relative">
         {isHome && (
           <div className="h-full flex items-center justify-center px-4 sm:px-6">
-            <PromptInput onSubmit={(d) => startNewConversation(d)} isLoading={false} />
+            <PromptInput onSubmit={(d, mode: ConversationMode) => startNewConversation(d, mode)} isLoading={false} />
           </div>
         )}
         {isChat && <ChatScreen />}

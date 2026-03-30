@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
       userMessage: string
     } = await req.json()
 
+    console.log('[refine] currentParams:', JSON.stringify(currentParams, null, 2))
+    console.log('[refine] userMessage:', userMessage)
+
     if (!currentParams || !userMessage) {
       return NextResponse.json(
         { error: 'Missing currentParams or userMessage' },
@@ -60,14 +63,16 @@ export async function POST(req: NextRequest) {
       params: JewelryParams
       chips: string[]
     }
+    console.log('[refine] refined params:', JSON.stringify(parsed.params, null, 2))
 
     // Step 2: Generate 3 semantic variants with the updated params
     const variants = buildSemanticVariants(parsed.params)
 
-    const requests = variants.map(({ params: variantParams, photographyStyle }) => {
+    const requests = variants.map(({ label, params: variantParams, photographyStyle }) => {
       const basePrompt = buildVariantPrompt(variantParams, photographyStyle)
+      console.log(`[refine] prompt [${label}]:`, basePrompt)
       return client.images.generate({
-        model: 'gpt-image-1',
+        model: 'gpt-image-1.5',
         prompt: basePrompt,
         n: 1,
         size: '1024x1024',

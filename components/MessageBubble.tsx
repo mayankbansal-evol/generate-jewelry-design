@@ -3,47 +3,83 @@
 import { useState } from 'react'
 import type { ChatMessage } from '@/types'
 import { cn } from '@/lib/utils'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Download, Expand, X } from 'lucide-react'
+import { Download, Expand, X, GitBranch } from 'lucide-react'
 
 interface MessageBubbleProps {
   message: ChatMessage
+  isLatest?: boolean
   onChipClick?: (chip: string) => void
+  onBranch?: (imageUrl: string, variantLabel?: string) => void
 }
 
-export default function MessageBubble({ message, onChipClick }: MessageBubbleProps) {
+export default function MessageBubble({ message, isLatest = false, onChipClick, onBranch }: MessageBubbleProps) {
   const isUser = message.role === 'user'
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
 
-  // ── Loading skeleton for assistant ────────────────────────────
+  // ── Loading shimmer for assistant ─────────────────────────────
   if (!isUser && message.isLoading) {
-    return (
-      <div className="flex justify-start mb-6 animate-fade-up">
-        <div className="max-w-[85%] flex flex-col gap-3">
-          {/* Text skeleton */}
-          <div className="bg-card border border-border rounded-[20px_20px_20px_6px] px-5 py-4 shadow-sm">
-            <Skeleton className="h-4 w-48 mb-2" />
-            <Skeleton className="h-4 w-32" />
+    // Q&A phase: text-only shimmer (no image grid)
+    if (message.phase === 'qa') {
+      return (
+        <div className="flex justify-start mb-6 animate-fade-in">
+          <div className="rounded-[20px_20px_20px_6px] px-5 py-4 bg-muted/60 overflow-hidden relative w-64">
+            <div
+              className="h-3.5 w-4/5 rounded-full"
+              style={{
+                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 1.6s ease-in-out infinite',
+              }}
+            />
+            <div
+              className="h-3.5 w-3/5 rounded-full mt-2"
+              style={{
+                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 1.6s ease-in-out infinite 0.2s',
+              }}
+            />
           </div>
-          {/* Image skeleton grid */}
+        </div>
+      )
+    }
+
+    // Generation phase: full shimmer with image grid
+    return (
+      <div className="flex justify-start mb-6 animate-fade-in">
+        <div className="w-full flex flex-col gap-3">
+          {/* Text shimmer */}
+          <div className="rounded-[20px_20px_20px_6px] px-5 py-4 bg-muted/60 overflow-hidden relative">
+            <div
+              className="h-4 w-3/4 rounded-full bg-foreground/8"
+              style={{
+                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 1.6s ease-in-out infinite',
+              }}
+            />
+            <div
+              className="h-4 w-1/2 rounded-full mt-2.5"
+              style={{
+                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                backgroundSize: '200% 100%',
+                animation: 'shimmer 1.6s ease-in-out infinite 0.2s',
+              }}
+            />
+          </div>
+
+          {/* Image shimmer — 3-col grid */}
           <div className="grid grid-cols-3 gap-2.5">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="relative aspect-square overflow-hidden rounded-xl border border-border">
-                <Skeleton className="absolute inset-0" />
-                {/* Bouncing dots overlay */}
-                <div className="absolute inset-0 flex items-center justify-center gap-1.5">
-                  {[0, 1, 2].map((d) => (
-                    <span
-                      key={d}
-                      className="w-2 h-2 rounded-full bg-foreground/20"
-                      style={{
-                        animation: 'bounce-dot 1.2s ease-in-out infinite',
-                        animationDelay: `${d * 0.15}s`,
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
+              <div
+                key={i}
+                className="relative aspect-square overflow-hidden rounded-xl"
+                style={{
+                  background: 'linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--foreground) 5%, var(--muted)) 50%, var(--muted) 100%)',
+                  backgroundSize: '200% 100%',
+                  animation: `shimmer 1.6s ease-in-out infinite ${i * 0.12}s`,
+                }}
+              />
             ))}
           </div>
         </div>
@@ -69,11 +105,13 @@ export default function MessageBubble({ message, onChipClick }: MessageBubblePro
     )
   }
 
+  const isQA = message.phase === 'qa'
+
   // ── Assistant message ─────────────────────────────────────────
   return (
     <>
       <div className="flex justify-start mb-6 animate-fade-up">
-        <div className="max-w-[88%] flex flex-col gap-3">
+        <div className={cn('flex flex-col gap-3', isQA ? 'max-w-[78%]' : 'w-full')}>
           {/* Text bubble */}
           {message.content && (
             <div
@@ -88,13 +126,23 @@ export default function MessageBubble({ message, onChipClick }: MessageBubblePro
             </div>
           )}
 
-          {/* Image grid — 3 images in a row */}
-          {message.images && message.images.length > 0 && (
-            <div className="grid grid-cols-3 gap-2.5">
+          {/* Image grid — only for generation phase */}
+          {!isQA && message.images && message.images.length > 0 && (
+            <div className={cn(
+              'gap-2.5',
+              message.images.length === 1
+                ? 'flex'
+                : message.images.length === 2
+                  ? 'grid grid-cols-2'
+                  : 'grid grid-cols-3',
+            )}>
               {message.images.map((img, i) => (
                 <div
                   key={i}
-                  className="group/img relative aspect-square overflow-hidden rounded-xl border border-border bg-muted cursor-pointer transition-all duration-200 hover:border-foreground/30 hover:shadow-md"
+                  className={cn(
+                    'group/img relative aspect-square overflow-hidden rounded-xl border border-border bg-muted cursor-pointer transition-all duration-200 hover:border-foreground/30 hover:shadow-md',
+                    message.images!.length === 1 && 'w-64',
+                  )}
                   onClick={() => setLightboxImage(img.url)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -103,13 +151,12 @@ export default function MessageBubble({ message, onChipClick }: MessageBubblePro
                     alt={img.variantLabel || `Design ${i + 1}`}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
                   />
-                  {/* Hover overlay */}
                   <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/10 transition-colors duration-200" />
-                  {/* Action buttons */}
                   <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover/img:opacity-100 transition-opacity duration-200">
                     <button
                       onClick={(e) => { e.stopPropagation(); setLightboxImage(img.url) }}
                       className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
+                      title="Expand"
                     >
                       <Expand className="w-3.5 h-3.5 text-foreground" />
                     </button>
@@ -118,11 +165,20 @@ export default function MessageBubble({ message, onChipClick }: MessageBubblePro
                       download={`evol-design-${i + 1}.png`}
                       onClick={(e) => e.stopPropagation()}
                       className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
+                      title="Download"
                     >
                       <Download className="w-3.5 h-3.5 text-foreground" />
                     </a>
+                    {onBranch && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onBranch(img.url, img.variantLabel) }}
+                        className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
+                        title="Branch: edit this design"
+                      >
+                        <GitBranch className="w-3.5 h-3.5 text-foreground" />
+                      </button>
+                    )}
                   </div>
-                  {/* Variant label */}
                   {img.variantLabel && (
                     <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/85 backdrop-blur-sm text-foreground/80 shadow-sm opacity-0 group-hover/img:opacity-100 transition-opacity duration-200">
                       {img.variantLabel}
@@ -133,9 +189,9 @@ export default function MessageBubble({ message, onChipClick }: MessageBubblePro
             </div>
           )}
 
-          {/* Suggestion chips */}
-          {message.chips && message.chips.length > 0 && onChipClick && (
-            <div className="flex flex-wrap gap-2 pt-1">
+          {/* Chips — only on the latest generation-phase assistant message */}
+          {!isQA && isLatest && message.chips && message.chips.length > 0 && onChipClick && (
+            <div className="flex flex-wrap gap-2 pt-0.5">
               {message.chips.map((chip, i) => (
                 <button
                   key={i}
@@ -144,8 +200,7 @@ export default function MessageBubble({ message, onChipClick }: MessageBubblePro
                     'h-8 px-4 rounded-full text-[13px] font-medium',
                     'border border-border bg-card text-foreground/70',
                     'hover:border-foreground/30 hover:text-foreground hover:bg-muted/50',
-                    'transition-all duration-150 cursor-pointer',
-                    'active:scale-[0.97]',
+                    'transition-all duration-150 cursor-pointer active:scale-[0.97]',
                   )}
                 >
                   {chip}
