@@ -1,9 +1,9 @@
-import { ringPrompt } from './templates/ring'
-import { necklacePrompt } from './templates/necklace'
-import { earringsPrompt } from './templates/earrings'
+import type { JewelryParams } from '@/types'
 import { braceletPrompt } from './templates/bracelet'
+import { earringsPrompt } from './templates/earrings'
 import { genericPrompt } from './templates/generic'
-import { JewelryParams, GeneratedImage } from '@/types'
+import { necklacePrompt } from './templates/necklace'
+import { ringPrompt } from './templates/ring'
 
 // Three photography backdrops — each variant gets a different one
 const PHOTOGRAPHY_STYLES = [
@@ -23,6 +23,9 @@ const buildBase = (params: JewelryParams): string => {
   if (normalizedType === 'bracelet') return braceletPrompt(params)
   return genericPrompt(params)
 }
+
+export const buildVariantImagePrompt = (params: JewelryParams, photographyStyle: string): string =>
+  `Professional jewelry photography. ${buildBase(params)} ${photographyStyle}.`
 
 // ── Semantic variation strategy ──────────────────────────────────────
 // Produces 3 genuinely different design interpretations from the same base params.
@@ -59,16 +62,15 @@ export const buildSemanticVariants = (baseParams: JewelryParams): SemanticVarian
   return [
     { label: 'Faithful', params: variantA, photographyStyle: PHOTOGRAPHY_STYLES[0] },
     { label: 'Elevated', params: variantB, photographyStyle: PHOTOGRAPHY_STYLES[1] },
-    { label: 'Modern',   params: variantC, photographyStyle: PHOTOGRAPHY_STYLES[2] },
+    { label: 'Modern', params: variantC, photographyStyle: PHOTOGRAPHY_STYLES[2] },
   ]
 }
 
 // Build all 3 image prompts from semantic variants
 export const buildImagePrompts = (params: JewelryParams): string[] => {
   const variants = buildSemanticVariants(params)
-  return variants.map(
-    ({ params: p, photographyStyle }) =>
-      `Professional jewelry photography. ${buildBase(p)} ${photographyStyle}.`
+  return variants.map(({ params: variantParams, photographyStyle }) =>
+    buildVariantImagePrompt(variantParams, photographyStyle),
   )
 }
 
@@ -91,42 +93,53 @@ function enrichStyle(style: string, direction: 'ornate' | 'minimal'): string {
 
   if (direction === 'ornate') {
     if (lower.includes('minimalist') || lower.includes('simple') || lower.includes('clean')) {
-      return style.replace(/minimalist|simple|clean/gi, 'classic').concat(', with delicate diamond detailing')
+      return style
+        .replace(/minimalist|simple|clean/gi, 'classic')
+        .concat(', with delicate diamond detailing')
     }
     if (lower.includes('modern') || lower.includes('contemporary')) {
-      return style + ', with rich pavé diamond accents'
+      return `${style}, with rich pavé diamond accents`
     }
-    return style + ', ornate with intricate diamond detailing'
+    return `${style}, ornate with intricate diamond detailing`
   } else {
     // minimal direction
-    if (lower.includes('ornate') || lower.includes('vintage') || lower.includes('art deco') || lower.includes('baroque')) {
+    if (
+      lower.includes('ornate') ||
+      lower.includes('vintage') ||
+      lower.includes('art deco') ||
+      lower.includes('baroque')
+    ) {
       return 'modern minimalist, clean geometric lines'
     }
     if (lower.includes('halo') || lower.includes('pavé') || lower.includes('cluster')) {
       return style.replace(/halo|pavé|cluster/gi, 'solitaire').concat(', sleek and refined')
     }
-    return style + ', pared back with clean lines'
+    return `${style}, pared back with clean lines`
   }
 }
 
 function enrichGemstone(gemstone: string, direction: 'more' | 'minimal'): string {
-  if (!gemstone) return direction === 'more' ? 'full pavé lab-grown diamonds' : 'single lab-grown diamond'
+  if (!gemstone)
+    return direction === 'more' ? 'full pavé lab-grown diamonds' : 'single lab-grown diamond'
 
   const lower = gemstone.toLowerCase()
 
   if (direction === 'more') {
     if (lower.includes('solitaire') || lower.includes('single')) {
-      return gemstone.replace(/solitaire|single/gi, 'halo of lab-grown diamonds surrounding a centre')
+      return gemstone.replace(
+        /solitaire|single/gi,
+        'halo of lab-grown diamonds surrounding a centre',
+      )
     }
-    if (lower.includes('pavé')) return gemstone + ', diamond-encrusted'
-    return gemstone + ', with additional diamond pavé accents'
+    if (lower.includes('pavé')) return `${gemstone}, diamond-encrusted`
+    return `${gemstone}, with additional diamond pavé accents`
   } else {
     // minimal
     if (lower.includes('pavé') || lower.includes('halo') || lower.includes('cluster')) {
       return 'single lab-grown diamond solitaire'
     }
     if (lower.includes('accent')) return 'lab-grown diamonds only, minimal setting'
-    return gemstone + ', in a minimal bezel setting'
+    return `${gemstone}, in a minimal bezel setting`
   }
 }
 
@@ -138,9 +151,11 @@ function enrichDetails(details: string | undefined, direction: 'ornate' | 'minim
   }
 
   if (direction === 'ornate') {
-    return details + ', with intricate milgrain edging and fine sculptural relief'
+    return `${details}, with intricate milgrain edging and fine sculptural relief`
   } else {
     // Strip ornate descriptors, lean into clean lines
-    return details.replace(/ornate|intricate|baroque|elaborate|vintage/gi, 'refined').concat(', minimal and architectural')
+    return details
+      .replace(/ornate|intricate|baroque|elaborate|vintage/gi, 'refined')
+      .concat(', minimal and architectural')
   }
 }

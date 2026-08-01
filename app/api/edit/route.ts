@@ -1,6 +1,6 @@
+import { type NextRequest, NextResponse } from 'next/server'
 import OpenAI, { toFile } from 'openai'
-import { NextRequest, NextResponse } from 'next/server'
-import { VISION_MODEL, IMAGE_MODEL } from '@/lib/models'
+import { IMAGE_MODEL, VISION_MODEL } from '@/lib/models'
 
 export const maxDuration = 120
 
@@ -52,13 +52,20 @@ export async function POST(req: NextRequest) {
     } = await req.json()
 
     if (!sourceImageUrl || !changeRequest) {
-      return NextResponse.json({ error: 'Missing sourceImageUrl or changeRequest' }, { status: 400 })
+      return NextResponse.json(
+        { error: 'Missing sourceImageUrl or changeRequest' },
+        { status: 400 },
+      )
     }
 
     // ── Step 1: Get base64 of the source image ─────────────────
     let imageBase64: string
     if (sourceImageUrl.startsWith('data:')) {
-      imageBase64 = sourceImageUrl.split(',')[1]
+      const encodedImage = sourceImageUrl.split(',', 2)[1]
+      if (!encodedImage) {
+        return NextResponse.json({ error: 'Invalid source image data URL' }, { status: 400 })
+      }
+      imageBase64 = encodedImage
     } else {
       const fetched = await fetch(sourceImageUrl)
       const buffer = await fetched.arrayBuffer()
@@ -102,9 +109,10 @@ export async function POST(req: NextRequest) {
     let editPrompt = changeRequest
     let chips = ['Try different metal', 'Add more detail', 'Simplify the design']
 
-    if (jsonMatch) {
+    const jsonPayload = jsonMatch?.[1]
+    if (jsonPayload) {
       try {
-        const parsed = JSON.parse(jsonMatch[1])
+        const parsed = JSON.parse(jsonPayload)
         text = parsed.text || text
         editPrompt = parsed.editPrompt || editPrompt
         chips = parsed.chips || chips
@@ -135,14 +143,12 @@ export async function POST(req: NextRequest) {
       throw new Error('No image returned from edit')
     }
 
-    const url = imgData.b64_json
-      ? `data:image/png;base64,${imgData.b64_json}`
-      : (imgData.url ?? '')
+    const url = imgData.b64_json ? `data:image/png;base64,${imgData.b64_json}` : (imgData.url ?? '')
 
     const images = [
       {
         url,
-        revisedPrompt: (imgData as { revised_prompt?: string }).revised_prompt,
+        ...(imgData.revised_prompt ? { revisedPrompt: imgData.revised_prompt } : {}),
         variantLabel: 'Edited',
       },
     ]

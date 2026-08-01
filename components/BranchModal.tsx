@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useRef, useEffect, KeyboardEvent } from 'react'
-import { X, ChevronDown, ArrowRight, GitBranch } from 'lucide-react'
+import { ArrowRight, ChevronDown, GitBranch, X } from 'lucide-react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
 import { useJewelryStore } from '@/stores/jewelryStore'
 import type { ConversationMode } from '@/types'
-import { cn } from '@/lib/utils'
 
 export default function BranchModal() {
   const { pendingBranchImage, closeBranchModal, startBranchedConversation } = useJewelryStore()
@@ -13,15 +13,6 @@ export default function BranchModal() {
   const [mode, setMode] = useState<ConversationMode>('fast')
   const [focused, setFocused] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-
-  // Focus textarea when modal opens
-  useEffect(() => {
-    if (pendingBranchImage) {
-      setPrompt('')
-      setMode('fast')
-      setTimeout(() => textareaRef.current?.focus(), 50)
-    }
-  }, [pendingBranchImage])
 
   // Auto-grow textarea
   useEffect(() => {
@@ -35,6 +26,12 @@ export default function BranchModal() {
 
   const canSubmit = prompt.trim().length > 0
 
+  const handleClose = () => {
+    setPrompt('')
+    setMode('fast')
+    closeBranchModal()
+  }
+
   const handleSubmit = () => {
     if (!canSubmit) return
     startBranchedConversation(
@@ -43,7 +40,8 @@ export default function BranchModal() {
       mode,
       prompt.trim(),
     )
-    // store clears pendingBranchImage as a side-effect, modal unmounts
+    setPrompt('')
+    setMode('fast')
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -54,13 +52,18 @@ export default function BranchModal() {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 animate-fade-in"
-      onClick={closeBranchModal}
-    >
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6 animate-fade-in">
+      <button
+        type="button"
+        aria-label="Close branch dialog"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={handleClose}
+      />
       <div
-        className="bg-background rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col sm:flex-row animate-fade-up"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="branch-dialog-title"
+        className="relative z-10 bg-background rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col sm:flex-row animate-fade-up"
       >
         {/* ── Left: image preview ───────────────────────────────── */}
         <div className="sm:w-[45%] aspect-square relative bg-muted shrink-0">
@@ -79,10 +82,11 @@ export default function BranchModal() {
 
         {/* ── Right: form ───────────────────────────────────────── */}
         <div className="flex-1 flex flex-col p-5 sm:p-6 gap-4 relative">
-
           {/* Close button */}
           <button
-            onClick={closeBranchModal}
+            type="button"
+            aria-label="Close branch dialog"
+            onClick={handleClose}
             className="absolute top-4 right-4 w-7 h-7 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -94,7 +98,10 @@ export default function BranchModal() {
               <GitBranch className="w-3.5 h-3.5" />
               Branch from this design
             </div>
-            <h2 className="text-[15px] font-semibold text-foreground leading-snug pr-8">
+            <h2
+              id="branch-dialog-title"
+              className="text-[15px] font-semibold text-foreground leading-snug pr-8"
+            >
               What would you like to change?
             </h2>
           </div>
@@ -103,11 +110,14 @@ export default function BranchModal() {
           <div
             className={cn(
               'rounded-xl border bg-card px-4 py-3 transition-all duration-150',
-              focused ? 'border-foreground/25 shadow-[0_0_0_3px_color-mix(in_srgb,var(--foreground)_5%,transparent)]' : 'border-border',
+              focused
+                ? 'border-foreground/25 shadow-[0_0_0_3px_color-mix(in_srgb,var(--foreground)_5%,transparent)]'
+                : 'border-border',
             )}
           >
             <textarea
               ref={textareaRef}
+              autoFocus
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -151,12 +161,14 @@ export default function BranchModal() {
           {/* Footer actions */}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
-              onClick={closeBranchModal}
+              type="button"
+              onClick={handleClose}
               className="h-9 px-4 rounded-xl text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-all duration-150 cursor-pointer"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={!canSubmit}
               className={cn(

@@ -1,9 +1,9 @@
 'use client'
 
+import { Download, Expand, GitBranch, X } from 'lucide-react'
 import { useState } from 'react'
-import type { ChatMessage } from '@/types'
 import { cn } from '@/lib/utils'
-import { Download, Expand, X, GitBranch } from 'lucide-react'
+import type { ChatMessage } from '@/types'
 
 interface MessageBubbleProps {
   message: ChatMessage
@@ -12,7 +12,12 @@ interface MessageBubbleProps {
   onBranch?: (imageUrl: string, variantLabel?: string) => void
 }
 
-export default function MessageBubble({ message, isLatest = false, onChipClick, onBranch }: MessageBubbleProps) {
+export default function MessageBubble({
+  message,
+  isLatest = false,
+  onChipClick,
+  onBranch,
+}: MessageBubbleProps) {
   const isUser = message.role === 'user'
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
 
@@ -26,7 +31,8 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
             <div
               className="h-3.5 w-4/5 rounded-full"
               style={{
-                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                background:
+                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
                 backgroundSize: '200% 100%',
                 animation: 'shimmer 1.6s ease-in-out infinite',
               }}
@@ -34,7 +40,8 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
             <div
               className="h-3.5 w-3/5 rounded-full mt-2"
               style={{
-                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                background:
+                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
                 backgroundSize: '200% 100%',
                 animation: 'shimmer 1.6s ease-in-out infinite 0.2s',
               }}
@@ -53,7 +60,8 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
             <div
               className="h-4 w-3/4 rounded-full bg-foreground/8"
               style={{
-                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                background:
+                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
                 backgroundSize: '200% 100%',
                 animation: 'shimmer 1.6s ease-in-out infinite',
               }}
@@ -61,7 +69,8 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
             <div
               className="h-4 w-1/2 rounded-full mt-2.5"
               style={{
-                background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
+                background:
+                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
                 backgroundSize: '200% 100%',
                 animation: 'shimmer 1.6s ease-in-out infinite 0.2s',
               }}
@@ -75,7 +84,8 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
                 key={i}
                 className="relative aspect-square overflow-hidden rounded-xl"
                 style={{
-                  background: 'linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--foreground) 5%, var(--muted)) 50%, var(--muted) 100%)',
+                  background:
+                    'linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--foreground) 5%, var(--muted)) 50%, var(--muted) 100%)',
                   backgroundSize: '200% 100%',
                   animation: `shimmer 1.6s ease-in-out infinite ${i * 0.12}s`,
                 }}
@@ -128,22 +138,23 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
 
           {/* Image grid — only for generation phase */}
           {!isQA && message.images && message.images.length > 0 && (
-            <div className={cn(
-              'gap-2.5',
-              message.images.length === 1
-                ? 'flex'
-                : message.images.length === 2
-                  ? 'grid grid-cols-2'
-                  : 'grid grid-cols-3',
-            )}>
+            <div
+              className={cn(
+                'gap-2.5',
+                message.images.length === 1
+                  ? 'flex'
+                  : message.images.length === 2
+                    ? 'grid grid-cols-2'
+                    : 'grid grid-cols-3',
+              )}
+            >
               {message.images.map((img, i) => (
                 <div
-                  key={i}
+                  key={`${message.id}-${img.variantLabel ?? img.url.slice(-32)}`}
                   className={cn(
                     'group/img relative aspect-square overflow-hidden rounded-xl border border-border bg-muted cursor-pointer transition-all duration-200 hover:border-foreground/30 hover:shadow-md',
-                    message.images!.length === 1 && 'w-64',
+                    message.images?.length === 1 && 'w-64',
                   )}
-                  onClick={() => setLightboxImage(img.url)}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -151,10 +162,20 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
                     alt={img.variantLabel || `Design ${i + 1}`}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
                   />
+                  <button
+                    type="button"
+                    aria-label={`Open ${img.variantLabel ?? `design ${i + 1}`}`}
+                    className="absolute inset-0 z-10"
+                    onClick={() => setLightboxImage(img.url)}
+                  />
                   <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/10 transition-colors duration-200" />
-                  <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover/img:opacity-100 transition-opacity duration-200">
+                  <div className="absolute z-20 top-2 right-2 flex gap-1.5 opacity-0 group-hover/img:opacity-100 transition-opacity duration-200">
                     <button
-                      onClick={(e) => { e.stopPropagation(); setLightboxImage(img.url) }}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setLightboxImage(img.url)
+                      }}
                       className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
                       title="Expand"
                     >
@@ -171,7 +192,11 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
                     </a>
                     {onBranch && (
                       <button
-                        onClick={(e) => { e.stopPropagation(); onBranch(img.url, img.variantLabel) }}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onBranch(img.url, img.variantLabel)
+                        }}
                         className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
                         title="Branch: edit this design"
                       >
@@ -192,9 +217,10 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
           {/* Chips — only on the latest generation-phase assistant message */}
           {!isQA && isLatest && message.chips && message.chips.length > 0 && onChipClick && (
             <div className="flex flex-wrap gap-2 pt-0.5">
-              {message.chips.map((chip, i) => (
+              {message.chips.map((chip) => (
                 <button
-                  key={i}
+                  type="button"
+                  key={`${message.id}-${chip}`}
                   onClick={() => onChipClick(chip)}
                   className={cn(
                     'h-8 px-4 rounded-full text-[13px] font-medium',
@@ -214,10 +240,18 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
       {/* Lightbox */}
       {lightboxImage && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-6"
-          onClick={() => setLightboxImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Expanded design"
+          className="fixed inset-0 z-50 flex items-center justify-center p-6"
         >
-          <div className="relative max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            aria-label="Close expanded design"
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            onClick={() => setLightboxImage(null)}
+          />
+          <div className="relative z-10 max-w-2xl w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxImage}
@@ -233,6 +267,8 @@ export default function MessageBubble({ message, isLatest = false, onChipClick, 
                 <Download className="w-4 h-4 text-foreground" />
               </a>
               <button
+                type="button"
+                aria-label="Close expanded design"
                 onClick={() => setLightboxImage(null)}
                 className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
               >

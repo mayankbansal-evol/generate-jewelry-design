@@ -1,4 +1,4 @@
-import { openDB, type IDBPDatabase } from 'idb'
+import { type IDBPDatabase, openDB } from 'idb'
 import type { Conversation } from '@/types'
 
 const DB_NAME = 'evol-jewelry'
@@ -73,7 +73,7 @@ export async function getAllImages(): Promise<ImageEntry[]> {
           if (img.url) {
             images.push({
               url: img.url,
-              variantLabel: img.variantLabel,
+              ...(img.variantLabel ? { variantLabel: img.variantLabel } : {}),
               conversationId: convo.id,
               conversationTitle: convo.title,
               messageId: msg.id,

@@ -1,7 +1,14 @@
 'use client'
 
-import { useState, useRef, useEffect, KeyboardEvent, useCallback } from 'react'
-import { Mic, MicOff, ArrowRight, ChevronDown } from 'lucide-react'
+import { ArrowRight, ChevronDown, Mic, MicOff } from 'lucide-react'
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { cn } from '@/lib/utils'
 import type { ConversationMode } from '@/types'
 
@@ -39,26 +46,34 @@ declare global {
 interface PromptInputProps {
   onSubmit: (description: string, mode: ConversationMode) => void
   isLoading?: boolean
-  variant?: 'home' | 'chat'  // chat: hides heading + chips + mode selector
+  variant?: 'home' | 'chat' // chat: hides heading + chips + mode selector
   placeholder?: string
-  conversationMode?: ConversationMode  // read-only badge shown in chat variant
+  conversationMode?: ConversationMode // read-only badge shown in chat variant
 }
 
-export default function PromptInput({ onSubmit, isLoading, variant = 'home', placeholder, conversationMode }: PromptInputProps) {
+const subscribeToBrowserCapabilities = () => () => {}
+
+const getBrowserSupportsVoice = () =>
+  Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
+
+export default function PromptInput({
+  onSubmit,
+  isLoading,
+  variant = 'home',
+  placeholder,
+  conversationMode,
+}: PromptInputProps) {
   const isChat = variant === 'chat'
   const [value, setValue] = useState('')
   const [mode, setMode] = useState<ConversationMode>('fast')
   const [isListening, setIsListening] = useState(false)
-  const [browserSupportsVoice, setBrowserSupportsVoice] = useState(true)
+  const browserSupportsVoice = useSyncExternalStore(
+    subscribeToBrowserCapabilities,
+    getBrowserSupportsVoice,
+    () => false,
+  )
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const recognitionRef = useRef<ISpeechRecognition | null>(null)
-
-  // Check for Web Speech API support on mount
-  useEffect(() => {
-    const hasAPI = !!(typeof window !== 'undefined' &&
-      (window.SpeechRecognition || window.webkitSpeechRecognition))
-    setBrowserSupportsVoice(hasAPI)
-  }, [])
 
   // Focus textarea on mount
   useEffect(() => {
@@ -70,7 +85,7 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
     const el = textareaRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    el.style.height = value ? `${el.scrollHeight}px` : 'auto'
   }, [value])
 
   const handleChipClick = (label: string) => {
@@ -99,8 +114,7 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
   }, [])
 
   const startListening = useCallback(() => {
-    const SpeechRecognitionAPI =
-      window.SpeechRecognition || window.webkitSpeechRecognition
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SpeechRecognitionAPI) return
 
     const recognition = new SpeechRecognitionAPI()
@@ -118,8 +132,11 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
     recognition.onresult = (event: ISpeechRecognitionEvent) => {
       let interim = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript
-        if (event.results[i].isFinal) {
+        const result = event.results.item(i)
+        const alternative = result.item(0)
+        if (!alternative) continue
+        const transcript = alternative.transcript
+        if (result.isFinal) {
           finalTranscript += transcript
         } else {
           interim = transcript
@@ -168,8 +185,9 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
   const canSubmit = value.trim().length > 0 && !isLoading
 
   return (
-    <div className={cn('w-full flex flex-col', isChat ? 'gap-0' : 'animate-fade-up max-w-2xl gap-5')}>
-
+    <div
+      className={cn('w-full flex flex-col', isChat ? 'gap-0' : 'animate-fade-up max-w-2xl gap-5')}
+    >
       {/* Heading — home only */}
       {!isChat && (
         <p className="text-center text-foreground text-2xl font-bold tracking-wide">
@@ -195,20 +213,28 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={placeholder ?? (isChat ? 'What more changes do you want...' : 'Describe your jewelry design...')}
+            placeholder={
+              placeholder ??
+              (isChat ? 'What more changes do you want...' : 'Describe your jewelry design...')
+            }
             rows={isChat ? 1 : 2}
             className="flex-1 resize-none bg-transparent outline-none text-foreground text-base placeholder:text-muted-foreground/50 leading-relaxed min-h-[28px] max-h-48 overflow-y-auto"
           />
 
           {/* Voice + Submit buttons */}
           <div className="flex items-center gap-2 shrink-0 pb-0.5">
-
             {/* Mic button */}
             <button
               type="button"
               onClick={toggleVoice}
               aria-label={isListening ? 'Stop listening' : 'Start voice input'}
-              title={isListening ? 'Stop listening' : browserSupportsVoice ? 'Speak your design' : 'Voice not supported in this browser'}
+              title={
+                isListening
+                  ? 'Stop listening'
+                  : browserSupportsVoice
+                    ? 'Speak your design'
+                    : 'Voice not supported in this browser'
+              }
               className={cn(
                 'w-10 h-10 rounded-full flex items-center justify-center border transition-all duration-200 cursor-pointer',
                 !browserSupportsVoice && 'opacity-40',
@@ -217,11 +243,7 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
                   : 'bg-transparent border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground',
               )}
             >
-              {isListening ? (
-                <MicOff className="w-4 h-4" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
+              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
             </button>
 
             {/* Submit button */}
@@ -246,12 +268,14 @@ export default function PromptInput({ onSubmit, isLoading, variant = 'home', pla
         {/* Mode badge — chat only, read-only */}
         {isChat && conversationMode && (
           <div className="border-t border-border px-4 py-2 flex items-center justify-end">
-            <span className={cn(
-              'text-[11px] font-medium px-2 py-0.5 rounded-md',
-              conversationMode === 'design'
-                ? 'bg-foreground/10 text-foreground/70'
-                : 'text-muted-foreground/50',
-            )}>
+            <span
+              className={cn(
+                'text-[11px] font-medium px-2 py-0.5 rounded-md',
+                conversationMode === 'design'
+                  ? 'bg-foreground/10 text-foreground/70'
+                  : 'text-muted-foreground/50',
+              )}
+            >
               {conversationMode === 'design' ? 'Design Mode' : 'Fast Mode'}
             </span>
           </div>

@@ -1,8 +1,8 @@
+import { type NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
-import { NextRequest, NextResponse } from 'next/server'
+import { buildSemanticVariants, buildVariantImagePrompt } from '@/lib/prompts/imageGeneration'
 import { buildRefinementMessages } from '@/lib/prompts/refine'
-import { buildSemanticVariants } from '@/lib/prompts/imageGeneration'
-import { JewelryParams } from '@/types'
+import type { JewelryParams } from '@/types'
 
 export const maxDuration = 60
 
@@ -31,10 +31,7 @@ export async function POST(req: NextRequest) {
     console.log('[refine] userMessage:', userMessage)
 
     if (!currentParams || !userMessage) {
-      return NextResponse.json(
-        { error: 'Missing currentParams or userMessage' },
-        { status: 400 },
-      )
+      return NextResponse.json({ error: 'Missing currentParams or userMessage' }, { status: 400 })
     }
 
     // Step 1: Ask GPT-4o-mini to interpret the delta and produce updated params
@@ -58,7 +55,11 @@ export async function POST(req: NextRequest) {
       throw new Error('Invalid response format from refinement model')
     }
 
-    const parsed = JSON.parse(jsonMatch[1]) as {
+    const jsonPayload = jsonMatch[1]
+    if (!jsonPayload) {
+      throw new Error('Invalid response format from refinement model')
+    }
+    const parsed = JSON.parse(jsonPayload) as {
       text: string
       params: JewelryParams
       chips: string[]
@@ -68,33 +69,34 @@ export async function POST(req: NextRequest) {
     // Step 2: Generate 3 semantic variants with the updated params
     const variants = buildSemanticVariants(parsed.params)
 
-    const requests = variants.map(({ label, params: variantParams, photographyStyle }) => {
-      const basePrompt = buildVariantPrompt(variantParams, photographyStyle)
-      console.log(`[refine] prompt [${label}]:`, basePrompt)
-      return client.images.generate({
-        model: 'gpt-image-1.5',
-        prompt: basePrompt,
-        n: 1,
-        size: '1024x1024',
-        quality: 'high',
-      })
-    })
+    const results = await Promise.all(
+      variants.map(async (variant) => {
+        const basePrompt = buildVariantImagePrompt(variant.params, variant.photographyStyle)
+        console.log(`[refine] prompt [${variant.label}]:`, basePrompt)
+        const response = await client.images.generate({
+          model: 'gpt-image-1.5',
+          prompt: basePrompt,
+          n: 1,
+          size: '1024x1024',
+          quality: 'high',
+        })
+        return { response, variant }
+      }),
+    )
 
-    const results = await Promise.all(requests)
-
-    const images = results.map((r, i) => {
-      const imgData = r.data?.[0]
+    const images = results.map(({ response, variant }) => {
+      const imgData = response.data?.[0]
       if (!imgData) {
-        return { url: '', variantLabel: variants[i].label, params: variants[i].params }
+        return { url: '', variantLabel: variant.label, params: variant.params }
       }
       const url = imgData.b64_json
         ? `data:image/png;base64,${imgData.b64_json}`
         : (imgData.url ?? '')
       return {
         url,
-        revisedPrompt: (imgData as { revised_prompt?: string }).revised_prompt,
-        variantLabel: variants[i].label,
-        params: variants[i].params,
+        ...(imgData.revised_prompt ? { revisedPrompt: imgData.revised_prompt } : {}),
+        variantLabel: variant.label,
+        params: variant.params,
       }
     })
 
@@ -112,21 +114,3 @@ export async function POST(req: NextRequest) {
 }
 
 // ── Build prompt for a single variant ────────────────────────────
-function buildVariantPrompt(params: JewelryParams, photographyStyle: string): string {
-  const normalizedType = params.type?.toLowerCase().trim() ?? ''
-
-  const { ringPrompt } = require('@/lib/prompts/templates/ring')
-  const { necklacePrompt } = require('@/lib/prompts/templates/necklace')
-  const { earringsPrompt } = require('@/lib/prompts/templates/earrings')
-  const { braceletPrompt } = require('@/lib/prompts/templates/bracelet')
-  const { genericPrompt } = require('@/lib/prompts/templates/generic')
-
-  let base: string
-  if (normalizedType === 'ring') base = ringPrompt(params)
-  else if (normalizedType === 'necklace') base = necklacePrompt(params)
-  else if (normalizedType === 'earrings') base = earringsPrompt(params)
-  else if (normalizedType === 'bracelet') base = braceletPrompt(params)
-  else base = genericPrompt(params)
-
-  return `Professional jewelry photography. ${base} ${photographyStyle}.`
-}

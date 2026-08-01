@@ -1,4 +1,4 @@
-import { JewelryParams } from '@/types'
+import type { JewelryParams } from '@/types'
 
 /**
  * Generic freeform prompt builder for any jewelry/accessory type
@@ -38,7 +38,7 @@ export function genericPrompt(p: JewelryParams): string {
   }
 
   // Join into a single sentence
-  const base = parts.join(', ') + '.'
+  const base = `${parts.join(', ')}.`
 
   return `${base} Exquisite craftsmanship, intricate fine details, luxury accessory.`
 }

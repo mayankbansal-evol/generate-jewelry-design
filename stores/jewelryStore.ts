@@ -1,17 +1,16 @@
 import { create } from 'zustand'
-import type { AppView, Conversation, ChatMessage, JewelryParams, ConversationMode } from '@/types'
 import {
+  deleteConversation as deleteConversationFromDB,
   getAllConversations,
   saveConversation,
-  deleteConversation as deleteConversationFromDB,
 } from '@/lib/db'
+import type { AppView, ChatMessage, Conversation, ConversationMode, JewelryParams } from '@/types'
 
 // ── Store shape ──────────────────────────────────────────────────
 
 interface JewelryStore {
   // View
   view: AppView
-  isHydrated: boolean
 
   // Conversations
   conversations: Conversation[]
@@ -36,7 +35,12 @@ interface JewelryStore {
   // Conversation lifecycle
   hydrate: () => Promise<void>
   startNewConversation: (firstPrompt: string, mode: ConversationMode) => string // returns convo ID
-  startBranchedConversation: (imageUrl: string, variantLabel?: string, mode?: ConversationMode, initialPrompt?: string) => string
+  startBranchedConversation: (
+    imageUrl: string,
+    variantLabel?: string,
+    mode?: ConversationMode,
+    initialPrompt?: string,
+  ) => string
   loadConversation: (id: string) => void
   deleteConversation: (id: string) => Promise<void>
 
@@ -65,7 +69,7 @@ function generateId(): string {
 
 function titleFromPrompt(prompt: string): string {
   const clean = prompt.replace(/\n/g, ' ').trim()
-  return clean.length > 60 ? clean.slice(0, 57) + '...' : clean
+  return clean.length > 60 ? `${clean.slice(0, 57)}...` : clean
 }
 
 // ── Store ────────────────────────────────────────────────────────
@@ -73,7 +77,6 @@ function titleFromPrompt(prompt: string): string {
 export const useJewelryStore = create<JewelryStore>((set, get) => ({
   // Initial state
   view: 'home',
-  isHydrated: false,
   conversations: [],
   activeConversationId: null,
   isGenerating: false,
@@ -94,11 +97,13 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
     try {
       const raw = await getAllConversations()
       // Back-compat: old conversations pre-dating mode field default to 'fast'
-      const conversations = raw.map((c) => ({ mode: 'fast' as ConversationMode, ...c }))
-      set({ conversations, isHydrated: true })
+      const conversations = raw.map((conversation) => ({
+        ...conversation,
+        mode: conversation.mode === 'design' ? ('design' as const) : ('fast' as const),
+      }))
+      set({ conversations })
     } catch (err) {
       console.error('Failed to hydrate from IndexedDB:', err)
-      set({ isHydrated: true })
     }
   },
 
@@ -134,7 +139,12 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
   },
 
   // ── Branch from an existing image ─────────────────────────────
-  startBranchedConversation: (imageUrl: string, variantLabel?: string, mode: ConversationMode = 'fast', initialPrompt?: string) => {
+  startBranchedConversation: (
+    imageUrl: string,
+    variantLabel?: string,
+    mode: ConversationMode = 'fast',
+    initialPrompt?: string,
+  ) => {
     const id = generateId()
     const now = Date.now()
 
@@ -144,9 +154,16 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
 
     const conversation: Conversation = {
       id,
-      title: initialPrompt ? titleFromPrompt(initialPrompt) : (variantLabel ? `Edit: ${variantLabel}` : 'Edit design'),
+      title: initialPrompt
+        ? titleFromPrompt(initialPrompt)
+        : variantLabel
+          ? `Edit: ${variantLabel}`
+          : 'Edit design',
       mode,
-      sourceImage: { url: imageUrl, variantLabel },
+      sourceImage: {
+        url: imageUrl,
+        ...(variantLabel ? { variantLabel } : {}),
+      },
       createdAt: now,
       updatedAt: now,
       messages,
@@ -166,7 +183,12 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
 
   // ── Branch modal ───────────────────────────────────────────────
   openBranchModal: (url: string, variantLabel?: string) => {
-    set({ pendingBranchImage: { url, variantLabel } })
+    set({
+      pendingBranchImage: {
+        url,
+        ...(variantLabel ? { variantLabel } : {}),
+      },
+    })
   },
 
   closeBranchModal: () => {
@@ -218,8 +240,9 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
         const msgs = [...c.messages]
         // Find last assistant message
         for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgs[i].role === 'assistant') {
-            msgs[i] = { ...msgs[i], ...update }
+          const message = msgs[i]
+          if (message?.role === 'assistant') {
+            msgs[i] = { ...message, ...update }
             break
           }
         }
@@ -243,9 +266,7 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
   // ── Persist active conversation to IndexedDB ───────────────────
   persistActiveConversation: async () => {
     const state = get()
-    const convo = state.conversations.find(
-      (c) => c.id === state.activeConversationId,
-    )
+    const convo = state.conversations.find((c) => c.id === state.activeConversationId)
     if (convo) {
       await saveConversation(convo)
     }

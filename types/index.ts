@@ -32,19 +32,19 @@ export type ConversationMode = 'fast' | 'design'
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
-  content: string              // text content
-  images?: GeneratedImage[]    // assistant messages may carry images
-  chips?: string[]             // assistant messages may carry suggestion chips
-  isLoading?: boolean          // optimistic placeholder while generating
-  phase?: 'qa' | 'generation'  // design mode: qa = clarifying Q&A, generation = image result
+  content: string // text content
+  images?: GeneratedImage[] // assistant messages may carry images
+  chips?: string[] // assistant messages may carry suggestion chips
+  isLoading?: boolean // optimistic placeholder while generating
+  phase?: 'qa' | 'generation' // design mode: qa = clarifying Q&A, generation = image result
   timestamp: number
 }
 
 // ── Conversation ─────────────────────────────────────────────────
 export interface Conversation {
   id: string
-  title: string                // first ~60 chars of user's first prompt
-  mode: ConversationMode       // locked at creation, never changes
+  title: string // first ~60 chars of user's first prompt
+  mode: ConversationMode // locked at creation, never changes
   createdAt: number
   updatedAt: number
   messages: ChatMessage[]

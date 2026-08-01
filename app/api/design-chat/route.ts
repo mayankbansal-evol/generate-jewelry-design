@@ -1,5 +1,5 @@
+import { type NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
-import { NextRequest, NextResponse } from 'next/server'
 import { DESIGN_MODEL } from '@/lib/models'
 
 export const maxDuration = 60
@@ -99,7 +99,11 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    const parsed = JSON.parse(jsonMatch[1]) as {
+    const jsonPayload = jsonMatch[1]
+    if (!jsonPayload) {
+      throw new Error('Invalid response format from design model')
+    }
+    const parsed = JSON.parse(jsonPayload) as {
       type: 'question' | 'ready'
       content: string
       finalPrompt?: string
