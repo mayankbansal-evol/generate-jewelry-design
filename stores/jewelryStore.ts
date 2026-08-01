@@ -4,37 +4,31 @@ import {
   getAllConversations,
   saveConversation,
 } from '@/lib/db'
-import type { AppView, ChatMessage, Conversation, ConversationMode, JewelryParams } from '@/types'
-
-// ── Store shape ──────────────────────────────────────────────────
+import type {
+  AppView,
+  ChatMessage,
+  Conversation,
+  ConversationMode,
+  GeneratedImage,
+  JewelryParams,
+} from '@/types'
 
 interface JewelryStore {
-  // View
   view: AppView
-
-  // Conversations
   conversations: Conversation[]
   activeConversationId: string | null
-
-  // UI state
   isGenerating: boolean
   error: string | null
   drawerOpen: boolean
   drawerTab: 'chats' | 'images'
   pendingBranchImage: { url: string; variantLabel?: string } | null
-
-  // Derived (computed inline via selectors)
-  // activeConversation → use getActiveConversation selector
-
-  // Actions
   setView: (view: AppView) => void
   setError: (error: string | null) => void
   setDrawerOpen: (open: boolean) => void
   setDrawerTab: (tab: 'chats' | 'images') => void
-
-  // Conversation lifecycle
+  setIsGenerating: (value: boolean) => void
   hydrate: () => Promise<void>
-  startNewConversation: (firstPrompt: string, mode: ConversationMode) => string // returns convo ID
+  startNewConversation: (firstPrompt: string, mode: ConversationMode) => string
   startBranchedConversation: (
     imageUrl: string,
     variantLabel?: string,
@@ -43,39 +37,62 @@ interface JewelryStore {
   ) => string
   loadConversation: (id: string) => void
   deleteConversation: (id: string) => Promise<void>
-
-  // Branch modal
   openBranchModal: (url: string, variantLabel?: string) => void
   closeBranchModal: () => void
-
-  // Message management
   addMessage: (message: ChatMessage) => void
   updateLastAssistantMessage: (update: Partial<ChatMessage>) => void
   setCurrentParams: (params: JewelryParams) => void
-  setIsGenerating: (val: boolean) => void
-
-  // Persistence
+  setActiveImage: (imageId: string) => void
   persistActiveConversation: () => Promise<void>
-
-  // Full reset
   reset: () => void
 }
 
-// ── Helpers ──────────────────────────────────────────────────────
-
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+  return crypto.randomUUID()
 }
 
 function titleFromPrompt(prompt: string): string {
-  const clean = prompt.replace(/\n/g, ' ').trim()
+  const clean = prompt.replace(/\s+/g, ' ').trim()
   return clean.length > 60 ? `${clean.slice(0, 57)}...` : clean
 }
 
-// ── Store ────────────────────────────────────────────────────────
+function findImage(conversations: Conversation[], imageUrl: string): GeneratedImage | undefined {
+  for (const conversation of conversations) {
+    for (const message of conversation.messages) {
+      const image = message.images?.find((candidate) => candidate.url === imageUrl)
+      if (image) return image
+    }
+  }
+  return undefined
+}
+
+function migrateConversation(conversation: Conversation): Conversation {
+  const messages: ChatMessage[] = conversation.messages.map((message) => {
+    const legacyPhase = (message as unknown as { phase?: string }).phase
+    const migrated: ChatMessage = {
+      ...message,
+      ...(legacyPhase ? { phase: legacyPhase === 'qa' ? 'plan' : 'generation' } : {}),
+    }
+    if (message.images) {
+      migrated.images = message.images.map((image) => ({
+        ...image,
+        id: image.id || generateId(),
+        prompt: image.prompt || image.revisedPrompt || conversation.title,
+        operation: image.operation || ('generate' as const),
+        createdAt: image.createdAt || message.timestamp,
+      }))
+    }
+    return migrated
+  })
+  const legacyMode = (conversation as unknown as { mode?: string }).mode
+  return {
+    ...conversation,
+    mode: legacyMode === 'design' ? 'plan' : legacyMode === 'plan' ? 'plan' : 'fast',
+    messages,
+  }
+}
 
 export const useJewelryStore = create<JewelryStore>((set, get) => ({
-  // Initial state
   view: 'home',
   conversations: [],
   activeConversationId: null,
@@ -85,90 +102,63 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
   drawerTab: 'chats',
   pendingBranchImage: null,
 
-  // ── Simple setters ─────────────────────────────────────────────
   setView: (view) => set({ view }),
   setError: (error) => set({ error }),
-  setDrawerOpen: (open) => set({ drawerOpen: open }),
-  setDrawerTab: (tab) => set({ drawerTab: tab }),
-  setIsGenerating: (val) => set({ isGenerating: val }),
+  setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
+  setDrawerTab: (drawerTab) => set({ drawerTab }),
+  setIsGenerating: (isGenerating) => set({ isGenerating }),
 
-  // ── Hydrate from IndexedDB ─────────────────────────────────────
   hydrate: async () => {
     try {
-      const raw = await getAllConversations()
-      // Back-compat: old conversations pre-dating mode field default to 'fast'
-      const conversations = raw.map((conversation) => ({
-        ...conversation,
-        mode: conversation.mode === 'design' ? ('design' as const) : ('fast' as const),
-      }))
+      const conversations = (await getAllConversations()).map(migrateConversation)
       set({ conversations })
-    } catch (err) {
-      console.error('Failed to hydrate from IndexedDB:', err)
+    } catch (error: unknown) {
+      console.error('Failed to hydrate from IndexedDB:', error)
     }
   },
 
-  // ── Start a new conversation ───────────────────────────────────
-  startNewConversation: (firstPrompt: string, mode: ConversationMode) => {
+  startNewConversation: (firstPrompt, mode) => {
     const id = generateId()
     const now = Date.now()
-
-    const userMessage: ChatMessage = {
-      id: generateId(),
-      role: 'user',
-      content: firstPrompt,
-      timestamp: now,
-    }
-
     const conversation: Conversation = {
       id,
       title: titleFromPrompt(firstPrompt),
       mode,
       createdAt: now,
       updatedAt: now,
-      messages: [userMessage],
+      messages: [{ id: generateId(), role: 'user', content: firstPrompt, timestamp: now }],
     }
-
     set((state) => ({
       conversations: [conversation, ...state.conversations],
       activeConversationId: id,
       view: 'chat',
       error: null,
     }))
-
     return id
   },
 
-  // ── Branch from an existing image ─────────────────────────────
-  startBranchedConversation: (
-    imageUrl: string,
-    variantLabel?: string,
-    mode: ConversationMode = 'fast',
-    initialPrompt?: string,
-  ) => {
+  startBranchedConversation: (imageUrl, variantLabel, mode = 'fast', initialPrompt) => {
     const id = generateId()
     const now = Date.now()
-
-    const messages: ChatMessage[] = initialPrompt
-      ? [{ id: generateId(), role: 'user', content: initialPrompt, timestamp: now }]
-      : []
-
+    const existing = findImage(get().conversations, imageUrl)
+    const sourceImage = {
+      id: existing?.id ?? generateId(),
+      url: imageUrl,
+      prompt: existing?.prompt ?? 'Preserve the selected jewelry design',
+      ...(variantLabel ? { variantLabel } : {}),
+    }
     const conversation: Conversation = {
       id,
-      title: initialPrompt
-        ? titleFromPrompt(initialPrompt)
-        : variantLabel
-          ? `Edit: ${variantLabel}`
-          : 'Edit design',
+      title: initialPrompt ? titleFromPrompt(initialPrompt) : `Branch: ${variantLabel ?? 'design'}`,
       mode,
-      sourceImage: {
-        url: imageUrl,
-        ...(variantLabel ? { variantLabel } : {}),
-      },
+      sourceImage,
+      activeImageId: sourceImage.id,
       createdAt: now,
       updatedAt: now,
-      messages,
+      messages: initialPrompt
+        ? [{ id: generateId(), role: 'user', content: initialPrompt, timestamp: now }]
+        : [],
     }
-
     set((state) => ({
       conversations: [conversation, ...state.conversations],
       activeConversationId: id,
@@ -177,115 +167,114 @@ export const useJewelryStore = create<JewelryStore>((set, get) => ({
       drawerOpen: false,
       pendingBranchImage: null,
     }))
-
     return id
   },
 
-  // ── Branch modal ───────────────────────────────────────────────
-  openBranchModal: (url: string, variantLabel?: string) => {
-    set({
-      pendingBranchImage: {
-        url,
-        ...(variantLabel ? { variantLabel } : {}),
-      },
-    })
-  },
+  loadConversation: (id) =>
+    set({ activeConversationId: id, view: 'chat', error: null, drawerOpen: false }),
 
-  closeBranchModal: () => {
-    set({ pendingBranchImage: null })
-  },
-
-  // ── Load existing conversation ─────────────────────────────────
-  loadConversation: (id: string) => {
-    set({
-      activeConversationId: id,
-      view: 'chat',
-      error: null,
-      drawerOpen: false,
-    })
-  },
-
-  // ── Delete conversation ────────────────────────────────────────
-  deleteConversation: async (id: string) => {
+  deleteConversation: async (id) => {
     await deleteConversationFromDB(id)
     set((state) => {
-      const conversations = state.conversations.filter((c) => c.id !== id)
+      const conversations = state.conversations.filter((conversation) => conversation.id !== id)
       const activeConversationId =
         state.activeConversationId === id ? null : state.activeConversationId
-      const view = activeConversationId ? state.view : 'home'
-      return { conversations, activeConversationId, view }
+      return {
+        conversations,
+        activeConversationId,
+        view: activeConversationId ? state.view : 'home',
+      }
     })
   },
 
-  // ── Add message to active conversation ─────────────────────────
-  addMessage: (message: ChatMessage) => {
-    set((state) => {
-      const convos = state.conversations.map((c) => {
-        if (c.id !== state.activeConversationId) return c
-        return {
-          ...c,
-          messages: [...c.messages, message],
-          updatedAt: Date.now(),
-        }
-      })
-      return { conversations: convos }
-    })
-  },
+  openBranchModal: (url, variantLabel) =>
+    set({ pendingBranchImage: { url, ...(variantLabel ? { variantLabel } : {}) } }),
+  closeBranchModal: () => set({ pendingBranchImage: null }),
 
-  // ── Update the last assistant message (resolve loading placeholder) ─
-  updateLastAssistantMessage: (update: Partial<ChatMessage>) => {
-    set((state) => {
-      const convos = state.conversations.map((c) => {
-        if (c.id !== state.activeConversationId) return c
-        const msgs = [...c.messages]
-        // Find last assistant message
-        for (let i = msgs.length - 1; i >= 0; i--) {
-          const message = msgs[i]
+  addMessage: (message) =>
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.id === state.activeConversationId
+          ? {
+              ...conversation,
+              messages: [...conversation.messages, message],
+              updatedAt: Date.now(),
+            }
+          : conversation,
+      ),
+    })),
+
+  updateLastAssistantMessage: (update) =>
+    set((state) => ({
+      conversations: state.conversations.map((conversation) => {
+        if (conversation.id !== state.activeConversationId) return conversation
+        const messages = [...conversation.messages]
+        for (let index = messages.length - 1; index >= 0; index--) {
+          const message = messages[index]
           if (message?.role === 'assistant') {
-            msgs[i] = { ...message, ...update }
+            messages[index] = { ...message, ...update }
             break
           }
         }
-        return { ...c, messages: msgs, updatedAt: Date.now() }
-      })
-      return { conversations: convos }
-    })
-  },
+        return { ...conversation, messages, updatedAt: Date.now() }
+      }),
+    })),
 
-  // ── Update params on active conversation ───────────────────────
-  setCurrentParams: (params: JewelryParams) => {
-    set((state) => {
-      const convos = state.conversations.map((c) => {
-        if (c.id !== state.activeConversationId) return c
-        return { ...c, currentParams: params, updatedAt: Date.now() }
-      })
-      return { conversations: convos }
-    })
-  },
+  setCurrentParams: (currentParams) =>
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.id === state.activeConversationId
+          ? { ...conversation, currentParams, updatedAt: Date.now() }
+          : conversation,
+      ),
+    })),
 
-  // ── Persist active conversation to IndexedDB ───────────────────
+  setActiveImage: (activeImageId) =>
+    set((state) => ({
+      conversations: state.conversations.map((conversation) =>
+        conversation.id === state.activeConversationId
+          ? { ...conversation, activeImageId, updatedAt: Date.now() }
+          : conversation,
+      ),
+    })),
+
   persistActiveConversation: async () => {
     const state = get()
-    const convo = state.conversations.find((c) => c.id === state.activeConversationId)
-    if (convo) {
-      await saveConversation(convo)
-    }
+    const conversation = state.conversations.find(
+      (candidate) => candidate.id === state.activeConversationId,
+    )
+    if (conversation) await saveConversation(conversation)
   },
 
-  // ── Full reset → go home ───────────────────────────────────────
-  reset: () => {
+  reset: () =>
     set({
       view: 'home',
       activeConversationId: null,
       isGenerating: false,
       error: null,
       drawerOpen: false,
-    })
-  },
+    }),
 }))
 
-// ── Selectors ────────────────────────────────────────────────────
-
 export function getActiveConversation(state: JewelryStore): Conversation | undefined {
-  return state.conversations.find((c) => c.id === state.activeConversationId)
+  return state.conversations.find((conversation) => conversation.id === state.activeConversationId)
+}
+
+export function getConversationImage(
+  conversation: Conversation | undefined,
+  imageId: string | undefined,
+): GeneratedImage | undefined {
+  if (!conversation || !imageId) return undefined
+  for (const message of conversation.messages) {
+    const image = message.images?.find((candidate) => candidate.id === imageId)
+    if (image) return image
+  }
+  if (conversation.sourceImage?.id === imageId) {
+    return {
+      ...conversation.sourceImage,
+      operation: 'edit',
+      createdAt: conversation.createdAt,
+    }
+  }
+  return undefined
 }

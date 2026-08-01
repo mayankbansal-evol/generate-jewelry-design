@@ -1,14 +1,30 @@
 'use client'
 
-import { GitBranch } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Brush, Check, GitBranch, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import MaskEditor from '@/components/MaskEditor'
 import MessageBubble from '@/components/MessageBubble'
 import PromptInput from '@/components/PromptInput'
-import { getActiveConversation, useJewelryStore } from '@/stores/jewelryStore'
-import type { ChatMessage, GeneratedImage, JewelryParams } from '@/types'
+import { getActiveConversation, getConversationImage, useJewelryStore } from '@/stores/jewelryStore'
+import type {
+  EditResponse,
+  GenerateResponse,
+  GeneratedImage,
+  PlanAnswers,
+  PlanQuestion,
+} from '@/types'
 
 function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+  return crypto.randomUUID()
+}
+
+async function responseError(response: Response, fallback: string): Promise<Error> {
+  try {
+    const body = (await response.json()) as { error?: unknown }
+    return new Error(typeof body.error === 'string' ? body.error : fallback)
+  } catch {
+    return new Error(fallback)
+  }
 }
 
 export default function ChatScreen() {
@@ -20,62 +36,55 @@ export default function ChatScreen() {
     addMessage,
     updateLastAssistantMessage,
     setCurrentParams,
+    setActiveImage,
     persistActiveConversation,
     openBranchModal,
   } = useJewelryStore()
-
   const activeConversation = useJewelryStore(getActiveConversation)
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const hasTriggeredInitial = useRef(false)
-
   const messages = useMemo(() => activeConversation?.messages ?? [], [activeConversation?.messages])
-  const lastMessageIsLoading = messages.at(-1)?.isLoading
+  const activeImage = getConversationImage(activeConversation, activeConversation?.activeImageId)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const triggeredConversationId = useRef<string | null>(null)
+  const [maskEditorImage, setMaskEditorImage] = useState<GeneratedImage | null>(null)
+  const [pendingMask, setPendingMask] = useState<{
+    imageId: string
+    dataUrl: string
+  } | null>(null)
 
-  // Index of the last non-loading generation-phase assistant message (for chips)
-  const lastGenerationIdx = messages.reduce<number>(
-    (acc, m, i) => (m.role === 'assistant' && !m.isLoading && m.phase === 'generation' ? i : acc),
+  const lastGenerationIndex = messages.reduce<number>(
+    (latest, message, index) =>
+      message.role === 'assistant' && !message.isLoading && message.images?.length ? index : latest,
     -1,
   )
+  const hasGeneratedImages = messages.some((message) => Boolean(message.images?.length))
+  const hasOpenPlan = messages.some(
+    (message) => message.plan?.status === 'open' && message.role === 'assistant',
+  )
+  const needsCandidateSelection = hasGeneratedImages && !activeImage
+  const lastMessageIsLoading = messages.at(-1)?.isLoading
 
-  // ── Auto-scroll on new messages ───────────────────────────────
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
-    }
-  }, [messages.length, lastMessageIsLoading])
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+  }, [messages.length, lastMessageIsLoading, activeConversation?.activeImageId])
 
-  // ── Trigger initial message on conversation load ──────────────
-  useEffect(() => {
-    if (!activeConversation || hasTriggeredInitial.current) return
-    hasTriggeredInitial.current = true
+  const finishWithError = useCallback(
+    async (cause: unknown, fallback: string, phase: 'plan' | 'generation') => {
+      const message = cause instanceof Error ? cause.message : fallback
+      setError(message)
+      updateLastAssistantMessage({
+        isLoading: false,
+        content: 'I could not complete that step. Please try again.',
+        phase,
+      })
+      await persistActiveConversation()
+    },
+    [persistActiveConversation, setError, updateLastAssistantMessage],
+  )
 
-    // Branched conversations: auto-trigger edit if first message exists from modal
-    const firstMessage = activeConversation.messages[0]
-
-    if (activeConversation.sourceImage) {
-      if (activeConversation.messages.length === 1 && firstMessage?.role === 'user') {
-        handleEdit(firstMessage.content)
-      }
-      return
-    }
-
-    if (activeConversation.messages.length === 1 && firstMessage?.role === 'user') {
-      const firstPrompt = firstMessage.content
-      if (activeConversation.mode === 'design') {
-        handleDesignChat(firstPrompt, [])
-      } else {
-        handleGenerate(firstPrompt)
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConversation?.id])
-
-  // ── Generate images (Fast Mode + final step of Design Mode) ──
   const handleGenerate = useCallback(
-    async (prompt: string, finalPrompt?: string) => {
+    async (prompt: string) => {
       setIsGenerating(true)
       setError(null)
-
       addMessage({
         id: generateId(),
         role: 'assistant',
@@ -84,143 +93,97 @@ export default function ChatScreen() {
         phase: 'generation',
         timestamp: Date.now(),
       })
-
-      // Build chat history for context (Fast Mode follow-ups)
-      const chatHistory = messages
-        .filter((m) => !m.isLoading && m.content)
-        .map((m) => ({ role: m.role, content: m.content }))
-
       try {
-        const body = finalPrompt
-          ? { finalPrompt }
-          : { prompt, chatHistory: chatHistory.length > 1 ? chatHistory : undefined }
-
-        const res = await fetch('/api/generate', {
+        const response = await fetch('/api/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ prompt }),
         })
-        if (!res.ok) {
-          const data = await res.json()
-          throw new Error(data.error ?? 'Generation failed')
-        }
-        const { text, images, params, chips } = (await res.json()) as {
-          text: string
-          images: GeneratedImage[]
-          params: JewelryParams
-          chips: string[]
+        if (!response.ok) throw await responseError(response, 'Image generation failed')
+        const result = (await response.json()) as GenerateResponse
+        if (!Array.isArray(result.images) || result.images.length !== 3) {
+          throw new Error('The generator did not return three design directions')
         }
         updateLastAssistantMessage({
           isLoading: false,
-          content: text,
-          images,
-          chips,
+          content: result.text,
+          images: result.images,
+          chips: result.chips,
           phase: 'generation',
         })
-        setCurrentParams(params)
+        setCurrentParams(result.params)
         await persistActiveConversation()
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Image generation failed')
-        updateLastAssistantMessage({
-          isLoading: false,
-          content: 'Sorry, something went wrong. Please try again.',
-          phase: 'generation',
-        })
-        await persistActiveConversation()
+      } catch (cause: unknown) {
+        await finishWithError(cause, 'Image generation failed', 'generation')
       } finally {
         setIsGenerating(false)
       }
     },
     [
-      messages,
-      setIsGenerating,
-      setError,
       addMessage,
-      updateLastAssistantMessage,
-      setCurrentParams,
+      finishWithError,
       persistActiveConversation,
+      setCurrentParams,
+      setError,
+      setIsGenerating,
+      updateLastAssistantMessage,
     ],
   )
 
-  // ── Design Mode: Q&A loop ─────────────────────────────────────
-  const handleDesignChat = useCallback(
-    async (userMessage: string, priorMessages: ChatMessage[]) => {
+  const handlePlan = useCallback(
+    async (prompt: string) => {
       setIsGenerating(true)
       setError(null)
-
-      // Optimistic Q&A loading bubble
       addMessage({
         id: generateId(),
         role: 'assistant',
         content: '',
         isLoading: true,
-        phase: 'qa',
+        phase: 'plan',
         timestamp: Date.now(),
       })
-
-      // Only pass Q&A phase messages as history (skip generation-phase image messages)
-      const qaHistory = priorMessages
-        .filter((m) => !m.isLoading && m.content && m.phase !== 'generation')
-        .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
-
       try {
-        const res = await fetch('/api/design-chat', {
+        const response = await fetch('/api/design-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: qaHistory, userMessage }),
+          body: JSON.stringify({ prompt }),
         })
-        if (!res.ok) {
-          const data = await res.json()
-          throw new Error(data.error ?? 'Design chat failed')
+        if (!response.ok) throw await responseError(response, 'Plan Mode failed')
+        const result = (await response.json()) as { summary: string; questions: PlanQuestion[] }
+        if (typeof result.summary !== 'string' || !Array.isArray(result.questions)) {
+          throw new Error('Plan Mode returned an invalid question batch')
         }
-
-        const result = (await res.json()) as {
-          type: 'question' | 'ready'
-          content: string
-          finalPrompt?: string
-        }
-
-        if (result.type === 'question') {
-          // Still gathering info — show the question as a Q&A bubble
-          updateLastAssistantMessage({ isLoading: false, content: result.content, phase: 'qa' })
-          await persistActiveConversation()
-          setIsGenerating(false)
-        } else {
-          // Model is satisfied — show transition message then generate
-          updateLastAssistantMessage({ isLoading: false, content: result.content, phase: 'qa' })
-          await persistActiveConversation()
-          setIsGenerating(false)
-          // Kick off image generation with the assembled finalPrompt
-          await handleGenerate('', result.finalPrompt)
-        }
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Design chat failed')
         updateLastAssistantMessage({
           isLoading: false,
-          content: 'Sorry, something went wrong. Please try again.',
-          phase: 'qa',
+          content: '',
+          phase: 'plan',
+          plan: { summary: result.summary, questions: result.questions, status: 'open' },
         })
         await persistActiveConversation()
+      } catch (cause: unknown) {
+        await finishWithError(cause, 'Plan Mode failed', 'plan')
+      } finally {
         setIsGenerating(false)
       }
     },
     [
-      setIsGenerating,
-      setError,
       addMessage,
-      updateLastAssistantMessage,
+      finishWithError,
       persistActiveConversation,
-      handleGenerate,
+      setError,
+      setIsGenerating,
+      updateLastAssistantMessage,
     ],
   )
 
-  // ── Edit an existing image (branched conversations) ───────────
   const handleEdit = useCallback(
     async (changeRequest: string) => {
-      if (!activeConversation?.sourceImage) return
+      if (!activeImage) {
+        setError('Choose one of the three designs before asking for changes.')
+        return
+      }
       setIsGenerating(true)
       setError(null)
-
       addMessage({
         id: generateId(),
         role: 'assistant',
@@ -229,169 +192,233 @@ export default function ChatScreen() {
         phase: 'generation',
         timestamp: Date.now(),
       })
-
-      const chatHistory = messages
-        .filter((m) => !m.isLoading && m.content)
-        .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
-
       try {
-        const res = await fetch('/api/edit', {
+        const maskDataUrl =
+          pendingMask?.imageId === activeImage.id ? pendingMask.dataUrl : undefined
+        const response = await fetch('/api/edit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            sourceImageUrl: activeConversation.sourceImage.url,
+            sourceImageUrl: activeImage.url,
+            sourceImageId: activeImage.id,
             changeRequest,
-            chatHistory: chatHistory.length > 0 ? chatHistory : undefined,
+            ...(maskDataUrl ? { maskDataUrl } : {}),
           }),
         })
-        if (!res.ok) {
-          const data = await res.json()
-          throw new Error(data.error ?? 'Edit failed')
-        }
-        const { text, images, chips } = (await res.json()) as {
-          text: string
-          images: { url: string; variantLabel?: string }[]
-          chips: string[]
-        }
+        if (!response.ok) throw await responseError(response, 'Image edit failed')
+        const result = (await response.json()) as EditResponse
+        const nextImage = Array.isArray(result.images) ? result.images[0] : undefined
+        if (!nextImage) throw new Error('The edit returned no image')
         updateLastAssistantMessage({
           isLoading: false,
-          content: text,
-          images,
-          chips,
+          content: result.text,
+          images: result.images,
+          chips: result.chips,
           phase: 'generation',
         })
+        setActiveImage(nextImage.id)
+        setPendingMask(null)
         await persistActiveConversation()
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Edit failed')
-        updateLastAssistantMessage({
-          isLoading: false,
-          content: 'Sorry, something went wrong. Please try again.',
-          phase: 'generation',
-        })
-        await persistActiveConversation()
+      } catch (cause: unknown) {
+        await finishWithError(cause, 'Image edit failed', 'generation')
       } finally {
         setIsGenerating(false)
       }
     },
     [
-      activeConversation,
-      messages,
-      setIsGenerating,
-      setError,
+      activeImage,
       addMessage,
-      updateLastAssistantMessage,
+      finishWithError,
+      pendingMask,
       persistActiveConversation,
+      setActiveImage,
+      setError,
+      setIsGenerating,
+      updateLastAssistantMessage,
     ],
   )
 
-  // ── Handle user submitting a message in chat ──────────────────
-  const handleUserMessage = useCallback(
-    (text: string) => {
-      if (!text.trim() || isGenerating || !activeConversation) return
-
-      const userMsg: ChatMessage = {
+  const handlePlanSubmit = useCallback(
+    (answers: PlanAnswers, compiledPrompt: string) => {
+      if (isGenerating) return
+      updateLastAssistantMessage({
+        plan: {
+          summary: messages.find((message) => message.plan?.status === 'open')?.plan?.summary ?? '',
+          questions:
+            messages.find((message) => message.plan?.status === 'open')?.plan?.questions ?? [],
+          answers,
+          status: 'submitted',
+        },
+      })
+      addMessage({
         id: generateId(),
         role: 'user',
-        content: text.trim(),
+        content: 'These choices feel right. Show me three design directions.',
         timestamp: Date.now(),
-      }
-      addMessage(userMsg)
+      })
+      void handleGenerate(compiledPrompt)
+    },
+    [addMessage, handleGenerate, isGenerating, messages, updateLastAssistantMessage],
+  )
 
-      const allMessages = [...messages, userMsg]
-
-      // Branched conversations always use the edit flow
-      if (activeConversation.sourceImage) {
-        handleEdit(text.trim())
-      } else if (activeConversation.mode === 'design') {
-        handleDesignChat(text.trim(), allMessages)
-      } else {
-        handleGenerate(text.trim())
+  const handleUserMessage = useCallback(
+    (text: string) => {
+      const prompt = text.trim()
+      if (!prompt || isGenerating || !activeConversation) return
+      if (hasOpenPlan) {
+        setError('Complete the design choices above before continuing.')
+        return
       }
+      if (needsCandidateSelection) {
+        setError('Choose one of the three designs before asking for changes.')
+        return
+      }
+      addMessage({ id: generateId(), role: 'user', content: prompt, timestamp: Date.now() })
+      if (activeImage) void handleEdit(prompt)
+      else void handleGenerate(prompt)
     },
     [
-      isGenerating,
       activeConversation,
-      messages,
+      activeImage,
       addMessage,
-      handleDesignChat,
-      handleGenerate,
       handleEdit,
+      handleGenerate,
+      hasOpenPlan,
+      isGenerating,
+      needsCandidateSelection,
+      setError,
     ],
   )
+
+  useEffect(() => {
+    if (!activeConversation || triggeredConversationId.current === activeConversation.id) return
+    triggeredConversationId.current = activeConversation.id
+    const firstMessage = activeConversation.messages[0]
+    if (activeConversation.messages.length !== 1 || firstMessage?.role !== 'user') return
+    if (activeConversation.sourceImage) void handleEdit(firstMessage.content)
+    else if (activeConversation.mode === 'plan') void handlePlan(firstMessage.content)
+    else void handleGenerate(firstMessage.content)
+  }, [activeConversation, handleEdit, handleGenerate, handlePlan])
 
   if (!activeConversation) return null
 
+  const inputDisabled = isGenerating || hasOpenPlan || needsCandidateSelection
+  const inputPlaceholder = hasOpenPlan
+    ? 'Complete the design choices above to continue'
+    : pendingMask
+      ? 'Describe what should change inside the selected area...'
+      : needsCandidateSelection
+        ? 'Choose one design above to continue'
+        : activeImage
+          ? 'Describe the next change to this design...'
+          : 'Describe your jewelry design...'
+
   return (
-    <div className="flex flex-col h-full w-full">
-      {/* ── Messages ─────────────────────────────────────────────── */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 sm:px-6 pt-6 pb-4">
-        <div className="w-full max-w-3xl mx-auto flex flex-col">
-          {/* Source image banner — branched conversations */}
+    <div className="flex h-full w-full flex-col">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4 pt-6 sm:px-6">
+        <div className="mx-auto flex w-full max-w-4xl flex-col">
           {activeConversation.sourceImage && (
-            <div className="flex items-center gap-3 mb-6 px-4 py-3 rounded-xl border border-border bg-card animate-fade-up">
+            <div className="mb-6 flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 animate-fade-up">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeConversation.sourceImage.url}
-                alt="Source design"
-                className="w-14 h-14 rounded-lg object-cover border border-border shrink-0"
+                alt="Source jewelry design"
+                className="size-14 shrink-0 rounded-xl border border-border object-cover"
               />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground mb-0.5">
-                  <GitBranch className="w-3 h-3" />
-                  Branched from {activeConversation.sourceImage.variantLabel || 'design'}
+              <div className="min-w-0 flex-1">
+                <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-dark">
+                  <GitBranch className="size-3" />
+                  New branch
                 </div>
                 <p className="text-[13px] text-foreground/70">
-                  Describe what you&apos;d like to change
+                  Building independently from{' '}
+                  {activeConversation.sourceImage.variantLabel ?? 'the selected design'}
                 </p>
               </div>
             </div>
           )}
 
-          {messages.map((msg, i) => (
+          {messages.map((message, index) => (
             <MessageBubble
-              key={msg.id}
-              message={msg}
-              isLatest={i === lastGenerationIdx}
-              onChipClick={(chip) => {
-                if (!isGenerating) handleUserMessage(chip)
+              key={message.id}
+              message={message}
+              activeImageId={activeConversation.activeImageId}
+              isLatest={index === lastGenerationIndex}
+              onPlanSubmit={handlePlanSubmit}
+              onChipClick={handleUserMessage}
+              onSelectImage={(image) => {
+                if (isGenerating) return
+                setActiveImage(image.id)
+                if (pendingMask?.imageId !== image.id) setPendingMask(null)
+                setError(null)
+                void persistActiveConversation()
               }}
+              onMaskImage={(image) => setMaskEditorImage(image)}
               onBranch={(url, label) => openBranchModal(url, label)}
             />
           ))}
 
-          {/* Error banner */}
           {error && (
-            <div className="animate-fade-up mb-4 flex items-start gap-3 bg-destructive/5 border border-destructive/20 rounded-xl p-4">
-              <div className="flex-1 min-w-0">
-                <p className="text-destructive font-semibold text-sm">Something went wrong</p>
-                <p className="text-destructive/80 text-sm mt-0.5">{error}</p>
+            <div className="mb-4 flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 animate-fade-up">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-destructive">That step needs attention</p>
+                <p className="mt-0.5 text-sm text-destructive/80">{error}</p>
               </div>
               <button
                 type="button"
+                aria-label="Dismiss error"
                 onClick={() => setError(null)}
-                className="text-destructive/50 hover:text-destructive transition-colors cursor-pointer shrink-0 text-sm"
+                className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-destructive/60 hover:bg-destructive/10 hover:text-destructive"
               >
-                Dismiss
+                <X className="size-4" />
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* ── Input ────────────────────────────────────────────────── */}
-      <div className="shrink-0 px-4 sm:px-6 py-4 max-w-3xl w-full mx-auto">
+      <div className="mx-auto w-full max-w-4xl shrink-0 px-4 py-4 sm:px-6">
+        {needsCandidateSelection && (
+          <div className="mb-2 flex min-h-11 items-center justify-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 text-xs font-medium text-gold-dark">
+            <Check className="size-3.5" />
+            Select one direction above. Every next edit will use only that image.
+          </div>
+        )}
+        {pendingMask && (
+          <div className="mb-2 flex min-h-11 items-center justify-between gap-3 rounded-full border border-foreground/15 bg-foreground/5 px-4 text-xs font-medium">
+            <span className="flex items-center gap-2">
+              <Brush className="size-3.5" />
+              Precision selection attached to your next edit
+            </span>
+            <button
+              type="button"
+              onClick={() => setPendingMask(null)}
+              className="cursor-pointer text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          </div>
+        )}
         <PromptInput
-          onSubmit={handleUserMessage}
-          isLoading={isGenerating}
+          onSubmit={(text) => handleUserMessage(text)}
+          isLoading={inputDisabled}
           variant="chat"
           conversationMode={activeConversation.mode}
-          placeholder={
-            activeConversation.sourceImage
-              ? 'What would you like to change about this design...'
-              : 'What more changes do you want...'
-          }
+          placeholder={inputPlaceholder}
         />
       </div>
+
+      {maskEditorImage && (
+        <MaskEditor
+          imageUrl={maskEditorImage.url}
+          onCancel={() => setMaskEditorImage(null)}
+          onApply={(dataUrl) => {
+            setActiveImage(maskEditorImage.id)
+            setPendingMask({ imageId: maskEditorImage.id, dataUrl })
+            setMaskEditorImage(null)
+          }}
+        />
+      )}
     </div>
   )
 }

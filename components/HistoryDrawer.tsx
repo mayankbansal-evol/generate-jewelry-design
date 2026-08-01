@@ -50,6 +50,7 @@ export default function HistoryDrawer() {
       <button
         type="button"
         aria-label="Close history"
+        inert={!drawerOpen}
         className={cn(
           'fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300',
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
@@ -59,6 +60,8 @@ export default function HistoryDrawer() {
 
       {/* Drawer panel */}
       <div
+        aria-hidden={!drawerOpen}
+        inert={!drawerOpen}
         className={cn(
           'fixed top-0 right-0 z-50 h-full w-[340px] max-w-[85vw] bg-background border-l border-border shadow-2xl',
           'flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]',

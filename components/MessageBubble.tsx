@@ -1,249 +1,227 @@
 'use client'
 
-import { Download, Expand, GitBranch, X } from 'lucide-react'
+import { Brush, Check, Download, Expand, GitBranch, X } from 'lucide-react'
 import { useState } from 'react'
+import PlanQuestionBatch from '@/components/PlanQuestionBatch'
 import { cn } from '@/lib/utils'
-import type { ChatMessage } from '@/types'
+import type { ChatMessage, GeneratedImage, PlanAnswers } from '@/types'
 
 interface MessageBubbleProps {
   message: ChatMessage
+  activeImageId?: string | undefined
   isLatest?: boolean
   onChipClick?: (chip: string) => void
+  onSelectImage?: (image: GeneratedImage) => void
+  onMaskImage?: (image: GeneratedImage) => void
   onBranch?: (imageUrl: string, variantLabel?: string) => void
+  onPlanSubmit?: (answers: PlanAnswers, compiledPrompt: string) => void
 }
 
 export default function MessageBubble({
   message,
+  activeImageId,
   isLatest = false,
   onChipClick,
+  onSelectImage,
+  onMaskImage,
   onBranch,
+  onPlanSubmit,
 }: MessageBubbleProps) {
-  const isUser = message.role === 'user'
   const [lightboxImage, setLightboxImage] = useState<string | null>(null)
 
-  // ── Loading shimmer for assistant ─────────────────────────────
-  if (!isUser && message.isLoading) {
-    // Q&A phase: text-only shimmer (no image grid)
-    if (message.phase === 'qa') {
-      return (
-        <div className="flex justify-start mb-6 animate-fade-in">
-          <div className="rounded-[20px_20px_20px_6px] px-5 py-4 bg-muted/60 overflow-hidden relative w-64">
-            <div
-              className="h-3.5 w-4/5 rounded-full"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 1.6s ease-in-out infinite',
-              }}
-            />
-            <div
-              className="h-3.5 w-3/5 rounded-full mt-2"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 1.6s ease-in-out infinite 0.2s',
-              }}
-            />
-          </div>
-        </div>
-      )
-    }
-
-    // Generation phase: full shimmer with image grid
+  if (message.role === 'user') {
     return (
-      <div className="flex justify-start mb-6 animate-fade-in">
-        <div className="w-full flex flex-col gap-3">
-          {/* Text shimmer */}
-          <div className="rounded-[20px_20px_20px_6px] px-5 py-4 bg-muted/60 overflow-hidden relative">
-            <div
-              className="h-4 w-3/4 rounded-full bg-foreground/8"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 1.6s ease-in-out infinite',
-              }}
-            />
-            <div
-              className="h-4 w-1/2 rounded-full mt-2.5"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--foreground) 6%, transparent) 50%, transparent 100%)',
-                backgroundSize: '200% 100%',
-                animation: 'shimmer 1.6s ease-in-out infinite 0.2s',
-              }}
-            />
-          </div>
-
-          {/* Image shimmer — 3-col grid */}
-          <div className="grid grid-cols-3 gap-2.5">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="relative aspect-square overflow-hidden rounded-xl"
-                style={{
-                  background:
-                    'linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--foreground) 5%, var(--muted)) 50%, var(--muted) 100%)',
-                  backgroundSize: '200% 100%',
-                  animation: `shimmer 1.6s ease-in-out infinite ${i * 0.12}s`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // ── User message ──────────────────────────────────────────────
-  if (isUser) {
-    return (
-      <div className="flex justify-end mb-5 animate-fade-up">
-        <div
-          className={cn(
-            'max-w-[78%] px-5 py-3 text-[15px] leading-relaxed',
-            'bg-foreground text-background',
-            'rounded-[20px_20px_6px_20px]',
-            'shadow-[0_1px_3px_rgba(0,0,0,0.08)]',
-          )}
-        >
+      <div className="mb-5 flex justify-end animate-fade-up">
+        <div className="max-w-[85%] rounded-[20px_20px_6px_20px] bg-foreground px-5 py-3 text-[15px] leading-relaxed text-background shadow-sm sm:max-w-[78%]">
           {message.content}
         </div>
       </div>
     )
   }
 
-  const isQA = message.phase === 'qa'
-
-  // ── Assistant message ─────────────────────────────────────────
-  return (
-    <>
-      <div className="flex justify-start mb-6 animate-fade-up">
-        <div className={cn('flex flex-col gap-3', isQA ? 'max-w-[78%]' : 'w-full')}>
-          {/* Text bubble */}
-          {message.content && (
-            <div
-              className={cn(
-                'px-5 py-3.5 text-[15px] leading-relaxed',
-                'bg-card border border-border text-foreground',
-                'rounded-[20px_20px_20px_6px]',
-                'shadow-[0_1px_3px_rgba(0,0,0,0.04)]',
-              )}
-            >
-              {message.content}
-            </div>
-          )}
-
-          {/* Image grid — only for generation phase */}
-          {!isQA && message.images && message.images.length > 0 && (
-            <div
-              className={cn(
-                'gap-2.5',
-                message.images.length === 1
-                  ? 'flex'
-                  : message.images.length === 2
-                    ? 'grid grid-cols-2'
-                    : 'grid grid-cols-3',
-              )}
-            >
-              {message.images.map((img, i) => (
+  if (message.isLoading) {
+    const planLoading = message.phase === 'plan'
+    return (
+      <div className="mb-6 flex justify-start animate-fade-in">
+        <div
+          role="status"
+          className="w-full space-y-3"
+          aria-label={planLoading ? 'Preparing questions' : 'Creating designs'}
+        >
+          <div className="h-20 animate-pulse rounded-[20px_20px_20px_6px] bg-muted/70" />
+          {!planLoading && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {[0, 1, 2].map((index) => (
                 <div
-                  key={`${message.id}-${img.variantLabel ?? img.url.slice(-32)}`}
-                  className={cn(
-                    'group/img relative aspect-square overflow-hidden rounded-xl border border-border bg-muted cursor-pointer transition-all duration-200 hover:border-foreground/30 hover:shadow-md',
-                    message.images?.length === 1 && 'w-64',
-                  )}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={img.url}
-                    alt={img.variantLabel || `Design ${i + 1}`}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Open ${img.variantLabel ?? `design ${i + 1}`}`}
-                    className="absolute inset-0 z-10"
-                    onClick={() => setLightboxImage(img.url)}
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/10 transition-colors duration-200" />
-                  <div className="absolute z-20 top-2 right-2 flex gap-1.5 opacity-0 group-hover/img:opacity-100 transition-opacity duration-200">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setLightboxImage(img.url)
-                      }}
-                      className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
-                      title="Expand"
-                    >
-                      <Expand className="w-3.5 h-3.5 text-foreground" />
-                    </button>
-                    <a
-                      href={img.url}
-                      download={`evol-design-${i + 1}.png`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
-                      title="Download"
-                    >
-                      <Download className="w-3.5 h-3.5 text-foreground" />
-                    </a>
-                    {onBranch && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onBranch(img.url, img.variantLabel)
-                        }}
-                        className="w-7 h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
-                        title="Branch: edit this design"
-                      >
-                        <GitBranch className="w-3.5 h-3.5 text-foreground" />
-                      </button>
-                    )}
-                  </div>
-                  {img.variantLabel && (
-                    <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/85 backdrop-blur-sm text-foreground/80 shadow-sm opacity-0 group-hover/img:opacity-100 transition-opacity duration-200">
-                      {img.variantLabel}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Chips — only on the latest generation-phase assistant message */}
-          {!isQA && isLatest && message.chips && message.chips.length > 0 && onChipClick && (
-            <div className="flex flex-wrap gap-2 pt-0.5">
-              {message.chips.map((chip) => (
-                <button
-                  type="button"
-                  key={`${message.id}-${chip}`}
-                  onClick={() => onChipClick(chip)}
-                  className={cn(
-                    'h-8 px-4 rounded-full text-[13px] font-medium',
-                    'border border-border bg-card text-foreground/70',
-                    'hover:border-foreground/30 hover:text-foreground hover:bg-muted/50',
-                    'transition-all duration-150 cursor-pointer active:scale-[0.97]',
-                  )}
-                >
-                  {chip}
-                </button>
+                  key={index}
+                  className="aspect-square animate-pulse rounded-2xl bg-muted/80"
+                  style={{ animationDelay: `${index * 120}ms` }}
+                />
               ))}
             </div>
           )}
         </div>
       </div>
+    )
+  }
 
-      {/* Lightbox */}
+  if (message.plan && onPlanSubmit) {
+    if (message.plan.status === 'submitted') {
+      return (
+        <div className="mb-6 flex justify-start animate-fade-up">
+          <div className="flex min-h-12 items-center gap-2 rounded-full border border-gold/25 bg-gold/10 px-4 text-xs font-medium text-gold-dark">
+            <Check className="size-3.5" aria-hidden="true" />
+            Design brief confirmed
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div className="mb-7 w-full animate-fade-up">
+        <PlanQuestionBatch batch={message.plan} onSubmit={onPlanSubmit} />
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="mb-7 flex justify-start animate-fade-up">
+        <div className="flex w-full flex-col gap-3">
+          {message.content && (
+            <div className="rounded-[20px_20px_20px_6px] border border-border bg-card px-5 py-3.5 text-[15px] leading-relaxed text-foreground shadow-sm">
+              {message.content}
+            </div>
+          )}
+
+          {message.images && message.images.length > 0 && (
+            <div
+              className={cn(
+                'grid gap-3',
+                message.images.length === 1 ? 'max-w-sm grid-cols-1' : 'grid-cols-1 sm:grid-cols-3',
+              )}
+            >
+              {message.images.map((image, index) => {
+                const selected = image.id === activeImageId
+                return (
+                  <article
+                    key={image.id}
+                    className={cn(
+                      'group relative overflow-hidden rounded-2xl border bg-muted shadow-sm transition-all duration-200',
+                      selected
+                        ? 'border-foreground ring-2 ring-foreground ring-offset-2 ring-offset-background'
+                        : 'border-border hover:border-foreground/35 hover:shadow-lg',
+                    )}
+                  >
+                    <div className="relative aspect-square overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={image.url}
+                        alt={image.variantLabel || `Jewelry direction ${index + 1}`}
+                        className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.025] motion-reduce:transform-none"
+                      />
+                      <button
+                        type="button"
+                        aria-label={
+                          selected
+                            ? `${image.variantLabel ?? 'Design'} selected`
+                            : `Select ${image.variantLabel ?? `design ${index + 1}`}`
+                        }
+                        onClick={() => onSelectImage?.(image)}
+                        className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/5" />
+                      {selected && (
+                        <div className="absolute left-3 top-3 z-20 flex items-center gap-1.5 rounded-full bg-foreground px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-background shadow-lg">
+                          <Check className="size-3" aria-hidden="true" />
+                          Current design
+                        </div>
+                      )}
+                      <div className="absolute right-2.5 top-2.5 z-20 flex gap-1.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                        <button
+                          type="button"
+                          aria-label={`Expand ${image.variantLabel ?? 'design'}`}
+                          onClick={() => setLightboxImage(image.url)}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/92 text-foreground shadow-md backdrop-blur-sm transition-colors hover:bg-white"
+                        >
+                          <Expand className="size-4" />
+                        </button>
+                        <a
+                          href={image.url}
+                          download={`evol-${image.id}.png`}
+                          aria-label={`Download ${image.variantLabel ?? 'design'}`}
+                          className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/92 text-foreground shadow-md backdrop-blur-sm transition-colors hover:bg-white"
+                        >
+                          <Download className="size-4" />
+                        </a>
+                      </div>
+                    </div>
+                    <div className="flex min-h-[62px] items-center justify-between gap-2 bg-card px-3.5 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {image.variantLabel ?? 'Refined direction'}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">
+                          {selected ? 'Build from this image' : 'Select to continue'}
+                        </p>
+                      </div>
+                      <div className="relative z-20 flex shrink-0 gap-1">
+                        {selected && onMaskImage && (
+                          <button
+                            type="button"
+                            aria-label="Select an area to edit"
+                            title="Edit a selected area"
+                            onClick={() => onMaskImage(image)}
+                            className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                          >
+                            <Brush className="size-4" />
+                          </button>
+                        )}
+                        {onBranch && (
+                          <button
+                            type="button"
+                            aria-label="Branch into a new chat"
+                            title="Branch into a new chat"
+                            onClick={() => onBranch(image.url, image.variantLabel)}
+                            className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                          >
+                            <GitBranch className="size-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+
+          {isLatest &&
+            message.chips &&
+            message.chips.length > 0 &&
+            onChipClick &&
+            activeImageId && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {message.chips.map((chip) => (
+                  <button
+                    type="button"
+                    key={`${message.id}-${chip}`}
+                    onClick={() => onChipClick(chip)}
+                    className="min-h-10 cursor-pointer rounded-full border border-border bg-card px-4 text-[13px] font-medium text-foreground/70 transition-colors hover:border-foreground/30 hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
+        </div>
+      </div>
+
       {lightboxImage && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Expanded design"
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
+          className="fixed inset-0 z-[75] flex items-center justify-center p-6"
         >
           <button
             type="button"
@@ -251,30 +229,21 @@ export default function MessageBubble({
             className="absolute inset-0 bg-black/80 backdrop-blur-sm"
             onClick={() => setLightboxImage(null)}
           />
-          <div className="relative z-10 max-w-2xl w-full">
+          <div className="relative z-10 w-full max-w-2xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={lightboxImage}
-              alt="Expanded design"
+              alt="Expanded jewelry design"
               className="w-full rounded-2xl shadow-2xl"
             />
-            <div className="absolute top-3 right-3 flex gap-2">
-              <a
-                href={lightboxImage}
-                download="evol-design.png"
-                className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-foreground" />
-              </a>
-              <button
-                type="button"
-                aria-label="Close expanded design"
-                onClick={() => setLightboxImage(null)}
-                className="w-10 h-10 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-white transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4 text-foreground" />
-              </button>
-            </div>
+            <button
+              type="button"
+              aria-label="Close expanded design"
+              onClick={() => setLightboxImage(null)}
+              className="absolute right-3 top-3 flex size-11 cursor-pointer items-center justify-center rounded-full bg-white/90 text-foreground shadow-sm"
+            >
+              <X className="size-4" />
+            </button>
           </div>
         </div>
       )}

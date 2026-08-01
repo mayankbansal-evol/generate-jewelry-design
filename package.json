@@ -14,7 +14,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm lint:next && pnpm format:check"
   },
   "engines": {
-    "node": ">=20.9 <25"
+    "node": ">=22.19 <25"
   },
   "packageManager": "pnpm@10.29.3",
   "pnpm": {
@@ -26,6 +26,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@earendil-works/pi-ai": "^0.83.0",
+    "@earendil-works/pi-coding-agent": "^0.83.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "idb": "^8.0.3",
@@ -36,6 +38,7 @@
     "react-dom": "19.2.8",
     "tailwind-merge": "^3.6.0",
     "tw-animate-css": "^1.4.0",
+    "typebox": "^1.3.9",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

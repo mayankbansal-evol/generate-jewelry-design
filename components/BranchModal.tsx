@@ -1,16 +1,14 @@
 'use client'
 
-import { ArrowRight, ChevronDown, GitBranch, X } from 'lucide-react'
+import { ArrowRight, GitBranch, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useJewelryStore } from '@/stores/jewelryStore'
-import type { ConversationMode } from '@/types'
 
 export default function BranchModal() {
   const { pendingBranchImage, closeBranchModal, startBranchedConversation } = useJewelryStore()
 
   const [prompt, setPrompt] = useState('')
-  const [mode, setMode] = useState<ConversationMode>('fast')
   const [focused, setFocused] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -28,7 +26,6 @@ export default function BranchModal() {
 
   const handleClose = () => {
     setPrompt('')
-    setMode('fast')
     closeBranchModal()
   }
 
@@ -37,11 +34,10 @@ export default function BranchModal() {
     startBranchedConversation(
       pendingBranchImage.url,
       pendingBranchImage.variantLabel,
-      mode,
+      'fast',
       prompt.trim(),
     )
     setPrompt('')
-    setMode('fast')
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -129,31 +125,9 @@ export default function BranchModal() {
             />
           </div>
 
-          {/* Mode selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-[12px] text-muted-foreground shrink-0">Mode</span>
-            <div className="relative">
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as ConversationMode)}
-                className={cn(
-                  'appearance-none h-8 pl-3 pr-7 rounded-lg text-[12px] font-medium border cursor-pointer outline-none transition-all duration-150',
-                  mode === 'design'
-                    ? 'bg-foreground text-background border-foreground'
-                    : 'bg-transparent text-foreground/60 border-border hover:border-foreground/30 hover:text-foreground',
-                )}
-              >
-                <option value="fast">Fast Mode</option>
-                <option value="design">Design Mode</option>
-              </select>
-              <ChevronDown
-                className={cn(
-                  'pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3',
-                  mode === 'design' ? 'text-background' : 'text-foreground/40',
-                )}
-              />
-            </div>
-          </div>
+          <p className="text-xs leading-5 text-muted-foreground">
+            This starts an independent edit history from the selected image.
+          </p>
 
           {/* Spacer */}
           <div className="flex-1" />

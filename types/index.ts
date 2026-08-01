@@ -1,7 +1,5 @@
-// ── View state ────────────────────────────────────────────────────
 export type AppView = 'home' | 'chat'
 
-// ── Jewelry params (unchanged from before) ───────────────────────
 export type KnownJewelryType = 'ring' | 'necklace' | 'earrings' | 'bracelet'
 export type JewelryType = KnownJewelryType | string
 
@@ -17,37 +15,84 @@ export interface BaseJewelryParams {
 
 export type JewelryParams = BaseJewelryParams
 
-// ── Generated image ──────────────────────────────────────────────
+export type ImageOperation = 'generate' | 'edit' | 'masked-edit'
+
 export interface GeneratedImage {
+  id: string
   url: string
+  prompt: string
+  operation: ImageOperation
+  createdAt: number
+  parentImageId?: string
   revisedPrompt?: string
   variantLabel?: string
   params?: JewelryParams
 }
 
-// ── Mode ─────────────────────────────────────────────────────────
-export type ConversationMode = 'fast' | 'design'
+export type ConversationMode = 'fast' | 'plan'
 
-// ── Chat message ─────────────────────────────────────────────────
+export interface PlanOption {
+  id: string
+  label: string
+  description: string
+  recommended?: boolean
+}
+
+export interface PlanQuestion {
+  id: string
+  question: string
+  helpText?: string
+  allowMultiple: boolean
+  options: PlanOption[]
+}
+
+export type PlanAnswers = Record<string, string[]>
+
+export interface PlanQuestionBatch {
+  summary: string
+  questions: PlanQuestion[]
+  answers?: PlanAnswers
+  status: 'open' | 'submitted'
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
-  content: string // text content
-  images?: GeneratedImage[] // assistant messages may carry images
-  chips?: string[] // assistant messages may carry suggestion chips
-  isLoading?: boolean // optimistic placeholder while generating
-  phase?: 'qa' | 'generation' // design mode: qa = clarifying Q&A, generation = image result
+  content: string
+  images?: GeneratedImage[]
+  chips?: string[]
+  plan?: PlanQuestionBatch
+  isLoading?: boolean
+  phase?: 'plan' | 'generation'
   timestamp: number
 }
 
-// ── Conversation ─────────────────────────────────────────────────
 export interface Conversation {
   id: string
-  title: string // first ~60 chars of user's first prompt
-  mode: ConversationMode // locked at creation, never changes
+  title: string
+  mode: ConversationMode
   createdAt: number
   updatedAt: number
   messages: ChatMessage[]
-  currentParams?: JewelryParams // latest resolved params for next refinement
-  sourceImage?: { url: string; variantLabel?: string } // branched-from image
+  activeImageId?: string
+  currentParams?: JewelryParams
+  sourceImage?: {
+    id: string
+    url: string
+    prompt: string
+    variantLabel?: string
+  }
+}
+
+export interface GenerateResponse {
+  text: string
+  images: GeneratedImage[]
+  params: JewelryParams
+  chips: string[]
+}
+
+export interface EditResponse {
+  text: string
+  images: GeneratedImage[]
+  chips: string[]
 }

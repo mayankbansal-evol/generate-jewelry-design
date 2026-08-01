@@ -164,6 +164,7 @@ export default function PromptInput({
   }, [])
 
   const toggleVoice = () => {
+    if (isLoading) return
     if (!browserSupportsVoice) {
       alert('Voice input is not supported in this browser. Please use Chrome or Edge.')
       return
@@ -218,7 +219,8 @@ export default function PromptInput({
               (isChat ? 'What more changes do you want...' : 'Describe your jewelry design...')
             }
             rows={isChat ? 1 : 2}
-            className="flex-1 resize-none bg-transparent outline-none text-foreground text-base placeholder:text-muted-foreground/50 leading-relaxed min-h-[28px] max-h-48 overflow-y-auto"
+            disabled={isLoading}
+            className="flex-1 resize-none bg-transparent outline-none text-foreground text-base placeholder:text-muted-foreground/50 leading-relaxed min-h-[28px] max-h-48 overflow-y-auto disabled:cursor-not-allowed disabled:opacity-70"
           />
 
           {/* Voice + Submit buttons */}
@@ -227,6 +229,7 @@ export default function PromptInput({
             <button
               type="button"
               onClick={toggleVoice}
+              disabled={isLoading}
               aria-label={isListening ? 'Stop listening' : 'Start voice input'}
               title={
                 isListening
@@ -237,7 +240,7 @@ export default function PromptInput({
               }
               className={cn(
                 'w-10 h-10 rounded-full flex items-center justify-center border transition-all duration-200 cursor-pointer',
-                !browserSupportsVoice && 'opacity-40',
+                (!browserSupportsVoice || isLoading) && 'opacity-40',
                 isListening
                   ? 'bg-foreground text-background border-foreground shadow-sm animate-pulse'
                   : 'bg-transparent border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground',
@@ -271,12 +274,12 @@ export default function PromptInput({
             <span
               className={cn(
                 'text-[11px] font-medium px-2 py-0.5 rounded-md',
-                conversationMode === 'design'
+                conversationMode === 'plan'
                   ? 'bg-foreground/10 text-foreground/70'
                   : 'text-muted-foreground/50',
               )}
             >
-              {conversationMode === 'design' ? 'Design Mode' : 'Fast Mode'}
+              {conversationMode === 'plan' ? 'Plan Mode' : 'Fast Mode'}
             </span>
           </div>
         )}
@@ -290,19 +293,19 @@ export default function PromptInput({
                 value={mode}
                 onChange={(e) => setMode(e.target.value as ConversationMode)}
                 className={cn(
-                  'appearance-none h-7 pl-2.5 pr-6 rounded-lg text-[11px] font-medium border cursor-pointer outline-none transition-all duration-150',
-                  mode === 'design'
+                  'appearance-none min-h-11 pl-3 pr-8 rounded-xl text-xs font-medium border cursor-pointer outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-foreground/30',
+                  mode === 'plan'
                     ? 'bg-foreground text-background border-foreground'
                     : 'bg-transparent text-foreground/60 border-border hover:border-foreground/30 hover:text-foreground',
                 )}
               >
                 <option value="fast">Fast Mode</option>
-                <option value="design">Design Mode</option>
+                <option value="plan">Plan Mode</option>
               </select>
               <ChevronDown
                 className={cn(
                   'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3',
-                  mode === 'design' ? 'text-background' : 'text-foreground/40',
+                  mode === 'plan' ? 'text-background' : 'text-foreground/40',
                 )}
               />
             </div>
@@ -316,7 +319,7 @@ export default function PromptInput({
                   type="button"
                   onClick={() => handleChipClick(label)}
                   className={cn(
-                    'h-7 px-3 rounded-full text-xs font-medium border transition-all duration-150 cursor-pointer',
+                    'min-h-11 px-4 rounded-full text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
                     active
                       ? 'bg-foreground/10 border-foreground/40 text-foreground'
                       : 'bg-transparent border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
