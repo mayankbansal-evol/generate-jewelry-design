@@ -326,7 +326,7 @@ export default function ChatScreen() {
                 className="size-14 shrink-0 rounded-xl border border-border object-cover"
               />
               <div className="min-w-0 flex-1">
-                <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-dark">
+                <div className="mb-0.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <GitBranch className="size-3" />
                   New branch
                 </div>
@@ -379,8 +379,8 @@ export default function ChatScreen() {
 
       <div className="mx-auto w-full max-w-4xl shrink-0 px-4 py-4 sm:px-6">
         {needsCandidateSelection && (
-          <div className="mb-2 flex min-h-11 items-center justify-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 text-xs font-medium text-gold-dark">
-            <Check className="size-3.5" />
+          <div className="mb-2 flex min-h-11 items-center justify-center gap-2 rounded-full border border-foreground/12 bg-foreground/[0.04] px-4 text-xs font-medium text-foreground/70">
+            <Check className="size-3.5 text-gold-dark" />
             Select one direction above. Every next edit will use only that image.
           </div>
         )}

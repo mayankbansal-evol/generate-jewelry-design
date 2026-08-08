@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, Check, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, ListChecks } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { PlanAnswers, PlanQuestionBatch as PlanQuestionBatchType } from '@/types'
@@ -58,15 +58,14 @@ export default function PlanQuestionBatch({
   }
 
   return (
-    <section className="overflow-hidden rounded-[24px] border border-foreground/10 bg-card shadow-[0_18px_60px_rgba(22,18,10,0.08)]">
-      <div className="border-b border-border bg-[linear-gradient(135deg,rgba(201,168,76,0.14),rgba(255,255,255,0)_65%)] px-5 py-5 sm:px-6">
-        <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-dark">
-          <Sparkles className="size-3.5" aria-hidden="true" />
-          Plan your direction
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-atelier">
+      <div className="border-b border-border px-5 py-5 sm:px-6">
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <ListChecks className="size-3.5 text-gold-dark" aria-hidden="true" />A few quick choices
         </div>
-        <p className="max-w-2xl text-sm leading-6 text-foreground/75">{batch.summary}</p>
+        <p className="max-w-2xl text-sm leading-6 text-foreground/80">{batch.summary}</p>
         <p className="mt-2 text-xs text-muted-foreground">
-          Make the key choices together. You can always refine them after the first render.
+          Make the key decisions together — you can refine everything after the first render.
         </p>
       </div>
 
@@ -174,9 +173,9 @@ export default function PlanQuestionBatch({
           disabled={!complete || disabled}
           onClick={submit}
           className={cn(
-            'flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
+            'flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
             complete && !disabled
-              ? 'cursor-pointer bg-foreground text-background hover:opacity-85'
+              ? 'cursor-pointer bg-gold text-white hover:bg-gold-dark'
               : 'cursor-not-allowed bg-muted text-muted-foreground',
           )}
         >

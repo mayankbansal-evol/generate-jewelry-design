@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, ChevronDown, Mic, MicOff } from 'lucide-react'
+import { ArrowUp, ListChecks, Mic, MicOff, Zap } from 'lucide-react'
 import {
   type KeyboardEvent,
   useCallback,
@@ -12,7 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { ConversationMode } from '@/types'
 
-const QUICK_PICKS = ['Ring', 'Bracelet', 'Necklace', 'Earrings', 'Anklet', 'Brooch']
+const QUICK_PICKS = ['Ring', 'Necklace', 'Earrings', 'Bracelet', 'Anklet', 'Pendant']
 
 // Web Speech API type augmentation
 interface ISpeechRecognitionEvent extends Event {
@@ -89,7 +89,7 @@ export default function PromptInput({
   }, [value])
 
   const handleChipClick = (label: string) => {
-    setValue(`I want to design a ${label.toLowerCase()}`)
+    setValue(`A ${label.toLowerCase()} — `)
     textareaRef.current?.focus()
   }
 
@@ -184,31 +184,22 @@ export default function PromptInput({
   }, [])
 
   const canSubmit = value.trim().length > 0 && !isLoading
+  const active = isListening || value.length > 0
 
   return (
-    <div
-      className={cn('w-full flex flex-col', isChat ? 'gap-0' : 'animate-fade-up max-w-2xl gap-5')}
-    >
-      {/* Heading — home only */}
-      {!isChat && (
-        <p className="text-center text-foreground text-2xl font-bold tracking-wide">
-          What kind of jewelry do you want?
-        </p>
-      )}
-
-      {/* Input card */}
+    <div className={cn('flex w-full flex-col', isChat ? 'gap-0' : 'max-w-2xl gap-4')}>
+      {/* Composer card */}
       <div
         className={cn(
-          'w-full rounded-2xl border-2 bg-card shadow-sm transition-all duration-200',
-          isListening
-            ? 'border-foreground/40 shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)]'
-            : value.length > 0
-              ? 'border-foreground/25 shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_5%,transparent)]'
-              : 'border-border',
+          'group relative rounded-[26px] border bg-card transition-all duration-300',
+          isChat ? 'shadow-atelier' : 'shadow-float',
+          active
+            ? 'border-foreground/20 ring-2 ring-[color-mix(in_srgb,var(--gold)_14%,transparent)]'
+            : 'border-border hover:border-foreground/15',
         )}
       >
-        {/* Textarea + action buttons row */}
-        <div className="px-5 pt-5 pb-3 flex items-end gap-3">
+        {/* Textarea */}
+        <div className={cn('px-5', isChat ? 'pt-4' : 'pt-5')}>
           <textarea
             ref={textareaRef}
             value={value}
@@ -216,16 +207,77 @@ export default function PromptInput({
             onKeyDown={handleKeyDown}
             placeholder={
               placeholder ??
-              (isChat ? 'What more changes do you want...' : 'Describe your jewelry design...')
+              (isChat
+                ? 'Describe the next change…'
+                : "Describe the piece you're imagining — metal, stones, style, the occasion…")
             }
-            rows={isChat ? 1 : 2}
+            rows={isChat ? 1 : 3}
             disabled={isLoading}
-            className="flex-1 resize-none bg-transparent outline-none text-foreground text-base placeholder:text-muted-foreground/50 leading-relaxed min-h-[28px] max-h-48 overflow-y-auto disabled:cursor-not-allowed disabled:opacity-70"
+            className={cn(
+              'w-full resize-none bg-transparent leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60 disabled:cursor-not-allowed disabled:opacity-70',
+              isChat ? 'max-h-40 min-h-[24px] text-[15px]' : 'max-h-56 min-h-[76px] text-base',
+            )}
           />
+        </div>
 
-          {/* Voice + Submit buttons */}
-          <div className="flex items-center gap-2 shrink-0 pb-0.5">
-            {/* Mic button */}
+        {/* Control bar */}
+        <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-1">
+          {/* Left cluster */}
+          <div className="flex items-center gap-2">
+            {!isChat ? (
+              <div className="flex items-center gap-1 rounded-full border border-border bg-muted/50 p-1">
+                <button
+                  type="button"
+                  onClick={() => setMode('fast')}
+                  aria-pressed={mode === 'fast'}
+                  title="Fast — generate straight away"
+                  className={cn(
+                    'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-all duration-200',
+                    mode === 'fast'
+                      ? 'bg-card text-foreground shadow-atelier'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Zap className="size-3.5" />
+                  Fast
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('plan')}
+                  aria-pressed={mode === 'plan'}
+                  title="Plan — answer a few quick questions first"
+                  className={cn(
+                    'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-all duration-200',
+                    mode === 'plan'
+                      ? 'bg-card text-foreground shadow-atelier'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <ListChecks className="size-3.5" />
+                  Plan
+                </button>
+              </div>
+            ) : (
+              conversationMode && (
+                <span
+                  className={cn(
+                    'flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground',
+                  )}
+                >
+                  {conversationMode === 'plan' ? (
+                    <ListChecks className="size-3" />
+                  ) : (
+                    <Zap className="size-3" />
+                  )}
+                  {conversationMode === 'plan' ? 'Plan mode' : 'Fast mode'}
+                </span>
+              )
+            )}
+          </div>
+
+          {/* Right cluster */}
+          <div className="flex items-center gap-2">
+            {/* Mic */}
             <button
               type="button"
               onClick={toggleVoice}
@@ -239,17 +291,17 @@ export default function PromptInput({
                     : 'Voice not supported in this browser'
               }
               className={cn(
-                'w-10 h-10 rounded-full flex items-center justify-center border transition-all duration-200 cursor-pointer',
+                'flex size-9 cursor-pointer items-center justify-center rounded-full border transition-all duration-200',
                 (!browserSupportsVoice || isLoading) && 'opacity-40',
                 isListening
-                  ? 'bg-foreground text-background border-foreground shadow-sm animate-pulse'
-                  : 'bg-transparent border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground',
+                  ? 'animate-pulse border-foreground bg-foreground text-background'
+                  : 'border-border bg-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground',
               )}
             >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isListening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
             </button>
 
-            {/* Submit button */}
+            {/* Send */}
             <button
               type="button"
               onClick={handleSubmit}
@@ -257,86 +309,46 @@ export default function PromptInput({
               aria-label="Generate designs"
               title="Generate designs"
               className={cn(
-                'w-10 h-10 rounded-full flex items-center justify-center border transition-all duration-150 cursor-pointer',
+                'flex size-10 items-center justify-center rounded-full transition-all duration-200',
                 canSubmit
-                  ? 'bg-foreground text-background border-foreground hover:opacity-80 shadow-sm active:scale-95'
-                  : 'bg-muted text-muted-foreground border-border cursor-not-allowed',
+                  ? 'cursor-pointer bg-gold text-white shadow-atelier hover:bg-gold-dark active:scale-95'
+                  : 'cursor-not-allowed bg-muted text-muted-foreground/50',
               )}
             >
-              <ArrowRight className="w-4 h-4" />
+              <ArrowUp className="size-[18px]" strokeWidth={2.4} />
             </button>
           </div>
         </div>
+      </div>
 
-        {/* Mode badge — chat only, read-only */}
-        {isChat && conversationMode && (
-          <div className="border-t border-border px-4 py-2 flex items-center justify-end">
-            <span
-              className={cn(
-                'text-[11px] font-medium px-2 py-0.5 rounded-md',
-                conversationMode === 'plan'
-                  ? 'bg-foreground/10 text-foreground/70'
-                  : 'text-muted-foreground/50',
-              )}
-            >
-              {conversationMode === 'plan' ? 'Plan Mode' : 'Fast Mode'}
-            </span>
-          </div>
-        )}
-
-        {/* Divider + mode selector + chips row — home only */}
-        {!isChat && (
-          <div className="border-t border-border px-4 py-3 flex items-center gap-2 flex-wrap">
-            {/* Mode selector — first in row */}
-            <div className="relative shrink-0">
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as ConversationMode)}
+      {/* Quick picks — home only */}
+      {!isChat && (
+        <div className="flex flex-wrap justify-center gap-2 pt-1">
+          {QUICK_PICKS.map((label) => {
+            const isActive = value.toLowerCase().includes(label.toLowerCase())
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => handleChipClick(label)}
                 className={cn(
-                  'appearance-none min-h-11 pl-3 pr-8 rounded-xl text-xs font-medium border cursor-pointer outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-foreground/30',
-                  mode === 'plan'
-                    ? 'bg-foreground text-background border-foreground'
-                    : 'bg-transparent text-foreground/60 border-border hover:border-foreground/30 hover:text-foreground',
+                  'h-9 cursor-pointer rounded-full border px-4 text-[13px] font-medium backdrop-blur-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/40',
+                  isActive
+                    ? 'border-foreground/25 bg-muted text-foreground'
+                    : 'border-border bg-card/60 text-muted-foreground hover:border-foreground/25 hover:text-foreground',
                 )}
               >
-                <option value="fast">Fast Mode</option>
-                <option value="plan">Plan Mode</option>
-              </select>
-              <ChevronDown
-                className={cn(
-                  'pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3',
-                  mode === 'plan' ? 'text-background' : 'text-foreground/40',
-                )}
-              />
-            </div>
-            {/* Divider */}
-            <span className="w-px h-4 bg-border shrink-0" />
-            {QUICK_PICKS.map((label) => {
-              const active = value.toLowerCase().includes(label.toLowerCase())
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => handleChipClick(label)}
-                  className={cn(
-                    'min-h-11 px-4 rounded-full text-xs font-medium border transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground',
-                    active
-                      ? 'bg-foreground/10 border-foreground/40 text-foreground'
-                      : 'bg-transparent border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                  )}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </div>
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {/* Voice status hint */}
       {isListening && (
         <p className="animate-fade-in text-center text-xs text-muted-foreground">
-          Listening... speak your design idea
+          Listening… describe your design aloud
         </p>
       )}
     </div>

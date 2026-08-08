@@ -6,7 +6,7 @@ const playfair = Playfair_Display({
   variable: '--font-playfair',
   subsets: ['latin'],
   display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700', '800', '900'],
   style: ['normal', 'italic'],
 })
 
@@ -24,16 +24,15 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'Jewelry Builder — AI Design Studio',
-  description: 'Describe your dream jewelry and get 3 photorealistic AI-generated designs.',
+  title: 'EVOL Jewels — AI Design Atelier',
+  description:
+    'Describe the jewelry you imagine and receive three photorealistic designs to refine, edit, and make your own.',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${playfair.variable} ${lato.variable} ${geistMono.variable} antialiased`}>
-        {children}
-      </body>
+    <html lang="en" className={`${playfair.variable} ${lato.variable} ${geistMono.variable}`}>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   )
 }

@@ -69,8 +69,8 @@ export default function MessageBubble({
     if (message.plan.status === 'submitted') {
       return (
         <div className="mb-6 flex justify-start animate-fade-up">
-          <div className="flex min-h-12 items-center gap-2 rounded-full border border-gold/25 bg-gold/10 px-4 text-xs font-medium text-gold-dark">
-            <Check className="size-3.5" aria-hidden="true" />
+          <div className="flex min-h-12 items-center gap-2 rounded-full border border-border bg-muted px-4 text-xs font-medium text-muted-foreground">
+            <Check className="size-3.5 text-gold-dark" aria-hidden="true" />
             Design brief confirmed
           </div>
         </div>

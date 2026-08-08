@@ -1,47 +1,54 @@
-@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;700&family=Inter:wght@400;500;600&family=Great+Vibes&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* ─── Shadcn theme variables (light only) ───────────────────── */
+/* ══════════════════════════════════════════════════════════════
+   EVOL Jewels — Atelier design system
+   A warm, luxury jewelry studio. Ivory canvas, espresso ink,
+   a signature champagne-gold light that blooms from below.
+   ══════════════════════════════════════════════════════════════ */
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --font-primary: "Playfair Display", serif;
-  --font-heading: "DM Sans", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-script: "Great Vibes", cursive;
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-body: var(--font-lato), ui-sans-serif, system-ui, sans-serif;
 
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --radius: 0.625rem;
+  /* ── Warm neutral canvas ──────────────────────────────────── */
+  --background: #fbf8f1;
+  --foreground: #221c15;
+  --card: #ffffff;
+  --card-foreground: #221c15;
+  --popover: #ffffff;
+  --popover-foreground: #221c15;
+  --primary: #251e16;
+  --primary-foreground: #fbf8f1;
+  --secondary: #f3eee3;
+  --secondary-foreground: #251e16;
+  --muted: #f2ecdf;
+  --muted-foreground: #8a7d67;
+  --accent: #f5efe2;
+  --accent-foreground: #251e16;
+  --destructive: #b4442f;
+  --border: #ece4d4;
+  --input: #ece4d4;
+  --ring: #c8a34a;
+  --radius: 0.85rem;
 
-  /* ─── Gold accent ───────────────────────────────────────────── */
-  --gold: #c9a84c;
-  --gold-dark: #9a7430;
-  --gold-light: #e8c96a;
-  --gold-muted: #d4b87a;
+  /* ── Champagne-gold ramp ──────────────────────────────────── */
+  --gold: #c19a3e;
+  --gold-dark: #8f6d24;
+  --gold-light: #e6cd86;
+  --gold-muted: #d8c391;
+  --honey: #e0a63c;
+  --amber: #d78a2c;
+  --champagne: #f0dca8;
 }
 
 @theme inline {
-  --font-sans: var(--font-lato);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-body);
   --font-display: var(--font-playfair);
+  --font-mono: var(--font-geist-mono);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -60,78 +67,183 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
   --color-gold: var(--gold);
   --color-gold-dark: var(--gold-dark);
   --color-gold-light: var(--gold-light);
   --color-gold-muted: var(--gold-muted);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
+  --color-honey: var(--honey);
+  --color-amber: var(--amber);
+  --color-champagne: var(--champagne);
 
-  /* ─── Keyframe animations ───────────────────────────────────── */
-  --animate-fade-up: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fade-in: fadeIn 0.3s ease both;
-  --animate-shimmer: shimmer 2s linear infinite;
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.72);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.9);
+  --radius-3xl: calc(var(--radius) * 2.6);
+
+  --animate-fade-up: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fadeIn 0.4s ease both;
+  --animate-rise: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 2.4s linear infinite;
   --animate-spin-slow: spin 1.2s linear infinite;
-  --animate-bounce-dot: bounce-dot 1.2s ease-in-out infinite;
+  --animate-aura: auraDrift 14s ease-in-out infinite alternate;
 }
 
-/* ─── Base ───────────────────────────────────────────────────── */
+/* ─── Base ────────────────────────────────────────────────────── */
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/40;
   }
 
   html {
-    @apply font-sans antialiased scroll-smooth;
+    @apply antialiased;
+    font-family: var(--font-body);
     font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     @apply bg-background text-foreground;
     line-height: 1.6;
-    letter-spacing: 0.2px;
     min-height: 100vh;
   }
 
   h1,
   h2,
-  h3 {
-    font-family: var(--font-primary);
-    line-height: 1.2;
-  }
-
   h3,
-  h4,
-  h5 {
-    font-family: var(--font-heading);
+  h4 {
+    font-family: var(--font-display);
+    line-height: 1.08;
+    letter-spacing: -0.01em;
   }
 
-  body,
-  p {
-    font-family: var(--font-body);
+  ::selection {
+    background: color-mix(in srgb, var(--gold) 28%, transparent);
+    color: var(--foreground);
   }
 }
 
-/* ─── Scrollbar ──────────────────────────────────────────────── */
+/* ─── Scrollbar ───────────────────────────────────────────────── */
 ::-webkit-scrollbar {
-  width: 5px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  @apply bg-muted;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--gold-muted);
+  background: color-mix(in srgb, var(--gold) 35%, transparent);
   border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--gold);
+  background: color-mix(in srgb, var(--gold) 60%, transparent);
+  background-clip: padding-box;
 }
 
-/* ─── Keyframes ──────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════
+   Signature gold aura — champagne light blooming from below.
+   Inspired by caustic reflections off polished metal & gemstones.
+   ══════════════════════════════════════════════════════════════ */
+.aura {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background);
+}
+
+.aura::before {
+  content: "";
+  position: absolute;
+  inset: -15% -15% -12% -15%;
+  background:
+    radial-gradient(60% 50% at 50% 106%, rgba(228, 176, 74, 0.55), transparent 66%),
+    radial-gradient(48% 46% at 22% 112%, rgba(240, 214, 142, 0.5), transparent 64%),
+    radial-gradient(50% 48% at 80% 110%, rgba(214, 150, 62, 0.42), transparent 64%);
+  filter: blur(58px) saturate(114%);
+  animation: var(--animate-aura);
+}
+
+/* soft top vignette so content never floats on raw gradient */
+.aura::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0%,
+    var(--background) 26%,
+    transparent 58%
+  );
+}
+
+/* Fine grain overlay for a printed, tactile feel */
+.grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ─── Reusable finishes ───────────────────────────────────────── */
+.gold-text {
+  background: linear-gradient(100deg, var(--gold-dark), var(--honey) 45%, var(--gold-light));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gold-fill {
+  background: linear-gradient(135deg, var(--honey), var(--gold) 55%, var(--gold-dark));
+}
+
+.shadow-atelier {
+  box-shadow:
+    0 1px 2px rgba(52, 40, 20, 0.04),
+    0 8px 24px -12px rgba(52, 40, 20, 0.12);
+}
+
+.shadow-float {
+  box-shadow:
+    0 2px 6px rgba(52, 40, 20, 0.05),
+    0 18px 50px -18px rgba(52, 40, 20, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+.shadow-lift {
+  box-shadow:
+    0 4px 10px rgba(52, 40, 20, 0.06),
+    0 30px 70px -24px rgba(72, 52, 20, 0.28);
+}
+
+/* ─── Animations ──────────────────────────────────────────────── */
+.animate-fade-up {
+  animation: var(--animate-fade-up);
+}
+.animate-fade-in {
+  animation: var(--animate-fade-in);
+}
+.animate-rise {
+  animation: var(--animate-rise);
+}
+.animate-shimmer {
+  animation: var(--animate-shimmer);
+}
+.animate-spin-slow {
+  animation: var(--animate-spin-slow);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
 @keyframes shimmer {
   0% {
     background-position: -200% center;
@@ -144,11 +256,22 @@
 @keyframes fadeUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -161,48 +284,28 @@
   }
 }
 
-@keyframes bounce-dot {
-  0%,
-  80%,
-  100% {
-    transform: scale(0.6);
-    opacity: 0.4;
-  }
-  40% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
   to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes scale-102 {
-  to {
-    transform: scale(1.02);
+@keyframes auraDrift {
+  0% {
+    transform: translate3d(-2%, 1%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(3%, -2%, 0) scale(1.08);
   }
 }
 
-/* ─── Utility classes ────────────────────────────────────────── */
-.animate-fade-up {
-  animation: var(--animate-fade-up);
-}
-.animate-fade-in {
-  animation: var(--animate-fade-in);
-}
-.animate-shimmer {
-  animation: var(--animate-shimmer);
-}
-.animate-spin-slow {
-  animation: var(--animate-spin-slow);
-}
-
-.font-display {
-  font-family: var(--font-playfair), Georgia, serif;
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-rise,
+  .animate-shimmer,
+  .animate-spin-slow,
+  .aura::before {
+    animation: none;
+  }
 }

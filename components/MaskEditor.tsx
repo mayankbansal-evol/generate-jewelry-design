@@ -122,8 +122,8 @@ export default function MaskEditor({ imageUrl, onCancel, onApply }: MaskEditorPr
         <div className="flex w-full shrink-0 flex-col border-t border-border p-5 sm:p-6 lg:w-80 lg:border-l lg:border-t-0">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-dark">
-                <Brush className="size-3.5" aria-hidden="true" />
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                <Brush className="size-3.5 text-gold-dark" aria-hidden="true" />
                 Precision edit
               </p>
               <h2 id="mask-editor-title" className="text-xl font-semibold">
